@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Our Last Money Lost Money</title>
+<meta name="claude:search" content="Ett bokförings- och deklarationsverktyg för ett svenskt aktiebolag som driver ett rockband med sex delägare. Man för in gager, skivförsäljning, streamingintäkter och kostnader i valfri valuta, och sidan räknar fram momsdeklarationens rutor, periodisk sammanställning, underlag för INK2R och INK2S, bolagsskatt, delägarnas utlägg och K10-grundbelopp. Kan sparas som fil och exporteras till Excel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rå men noggrann – en turnékassa som håller ordning på varje krona
+   IDEA: replistan/turnéaffischen – svart tryck på papper, en röd stämpel på det som ska till Skatteverket
+   PICTURE: stort resultat i affischhuvudet, verifikationerna direkt under, deklarationen som ett rutnät av fält
+   COLOUR and TYPE: papper, svart, signalröd; Archivo Black för rubriker, Archivo för text
+   LAYOUT: affischband, flikar, en kolumn innehåll; breda tabeller rullar i sidled */
+:root{color-scheme:light dark;--bg:light-dark(#f2eee6,#121110);--ink:light-dark(#141414,#efe9df);--mute:light-dark(#5b5750,#a8a297);--plane:light-dark(#e6e0d4,#1e1c1a);--line:light-dark(#cbc4b6,#3a3632);--r:light-dark(#d01f17,#ff4a3d);--field:light-dark(#fffdf8,#0b0a09)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{margin:0;line-height:1.08;font-weight:700}
+h1,h2{font-family:"Archivo Black",Archivo,sans-serif;font-weight:400}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.small{font-size:13px;color:var(--mute)}
+button,.btn{font:inherit;font-weight:600;font-size:15px;min-height:44px;border:2px solid var(--ink);background:transparent;color:var(--ink);padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:hover,.btn:hover{background:var(--ink);color:var(--bg)}
+button:focus-visible,.btn:focus-within,a:focus-visible{outline:3px solid var(--r);outline-offset:2px}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);min-height:44px;padding:8px 10px;width:100%}
+input:focus,select:focus{outline:2px solid var(--r);outline-offset:-1px}
+input.n{text-align:right;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.poster{background:var(--ink);color:var(--bg)}
+.poster>div{max-width:1320px;margin:0 auto;padding:clamp(22px,3.5vw,40px) max(4vw,16px) 22px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px 32px;align-items:end}
+.poster h1{font-size:clamp(34px,5.6vw,68px);line-height:.95;text-wrap:balance}
+.poster h1 span{color:var(--r);display:block}
+.poster .sub{opacity:.8;margin-top:10px;font-size:15px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.poster .btn,.poster button{border-color:var(--bg);color:var(--bg)}
+.poster .btn:hover,.poster button:hover{background:var(--bg);color:var(--ink)}
+#msg{flex-basis:100%;text-align:right;min-height:20px;font-size:13px;opacity:.85}
+.kpis{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;border-top:2px solid color-mix(in srgb,var(--bg) 30%,transparent);padding-top:16px}
+.kpis div{display:grid;gap:2px;font-size:13px}.kpis .l{opacity:.75}
+.kpis b{font-size:clamp(18px,2.1vw,26px);font-weight:700}
+.kpis .hl b{font-family:"Archivo Black",sans-serif;font-weight:400;color:var(--r);font-size:clamp(26px,3.4vw,42px);line-height:1}
+@media(max-width:900px){.poster>div{grid-template-columns:minmax(0,1fr)}.tools{justify-content:flex-start}#msg{text-align:left}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis .hl{grid-column:1/-1}}
+nav{border-bottom:2px solid var(--ink);position:sticky;top:0;background:var(--bg);z-index:5}
+nav>div{max-width:1320px;margin:0 auto;padding:0 max(4vw,16px);display:flex;gap:2px;overflow-x:auto}
+nav button{border:0;border-bottom:4px solid transparent;min-height:52px;padding:8px 14px;white-space:nowrap;flex:none}
+nav button[aria-selected=true]{border-bottom-color:var(--r)}
+nav button:hover{background:var(--plane);color:var(--ink)}
+</style>
+<header class="poster">
+  <div>
+    <div>
+      <h1>Our Last Money <span>Lost Money</span></h1>
+      <div class="sub" id="sub">Bokföring och deklaration för Our Last Hope Lost Hope AB</div>
+    </div>
+    <div class="tools">
+      <button id="saveJson">Spara fil</button>
+      <label class="btn" for="openFile">Öppna fil</label>
+      <input type="file" id="openFile" accept=".json,.xlsx,application/json" hidden>
+      <button id="saveXlsx">Exportera Excel</button>
+      <button id="saveCsv">Verifikationer till Google Drive</button>
+      <span id="msg" role="status"></span>
+    </div>
+    <div class="kpis" aria-label="Nyckeltal">
+      <div class="hl"><span class="l">Resultat före skatt</span><b class="num" id="kRbt"></b></div>
+      <div><span class="l">Intäkter exkl. moms</span><b class="num" id="kIn"></b></div>
+      <div><span class="l">Kostnader exkl. moms</span><b class="num" id="kUt"></b></div>
+      <div><span class="l">Bolagsskatt 20,6 %</span><b class="num" id="kTax"></b></div>
+      <div><span class="l">Bolaget är skyldigt delägarna</span><b class="num" id="kDebt"></b></div>
+    </div>
+  </div>
+</header>
+<nav aria-label="Flikar"><div role="tablist">
+  <button role="tab" data-tab="verifikationer">1. Verifikationer</button>
+  <button role="tab" data-tab="moms">2. Moms</button>
+  <button role="tab" data-tab="delagare">3. Delägare</button>
+  <button role="tab" data-tab="bokslut">4. Bokslut</button>
+  <button role="tab" data-tab="deklaration">5. Deklaration</button>
+  <button role="tab" data-tab="installningar">Inställningar</button>
+</div></nav>
+
+<style>
+main{max-width:1320px;margin:0 auto;padding:24px max(4vw,16px) 64px}
+.panel{display:none}.panel.on{display:block}
+.panel h2{font-size:clamp(26px,3vw,34px);margin-bottom:6px}
+.lead{color:var(--mute);margin:0 0 18px;max-width:75ch}
+.add{background:var(--plane);padding:16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end;margin-bottom:16px;border-top:4px solid var(--ink)}
+.add label{display:grid;gap:4px;font-size:13px;font-weight:600}
+.add .w2{grid-column:span 2}
+.chk{display:flex;gap:8px;align-items:center;min-height:44px;font-size:14px;font-weight:500}
+.add label.chk{display:flex}
+.chk input{width:20px;height:20px;min-height:0;accent-color:var(--r)}
+.hint{grid-column:1/-1;font-size:14px;background:var(--bg);border-left:5px solid var(--r);padding:8px 12px;min-height:40px}
+@media(max-width:700px){.add{grid-template-columns:repeat(2,minmax(0,1fr))}.add .w2{grid-column:1/-1}}
+.info{font-weight:400;font-size:12px;color:inherit;text-decoration:underline;margin-left:4px}
+details.guide{border:2px solid var(--ink);padding:0 16px;margin-bottom:12px;background:var(--bg)}
+details.guide summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:700}
+details.guide p{max-width:85ch}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;font-weight:700;color:var(--mute);padding:8px 6px;border-bottom:2px solid var(--ink)}
+td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.r,th.r{text-align:right}
+table.gt{font-size:14px;margin-bottom:10px}table.gt td{padding:8px 6px;vertical-align:top}
+@media(max-width:760px){table.gt thead{display:none}table.gt tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}table.gt td{border:0;padding:2px 0}table.gt td::before{content:attr(data-l)": ";font-weight:700}}
+.filter{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}.filter input{max-width:320px}
+.txwrap{overflow-x:auto}
+#tx{min-width:1660px}
+#tx td input,#tx td select{min-height:40px;padding:6px 8px;border-color:transparent;background:transparent}
+#tx td input:hover,#tx td select:hover{border-color:var(--line)}
+#tx td input[data-f=text]{min-width:200px}#tx td select[data-f=cat]{min-width:210px}
+#tx td select[data-f=src],#tx td select[data-f=dst]{min-width:150px}#tx td select[data-f=v]{min-width:66px}#tx td input[data-f=ded]{min-width:58px}#tx td select[data-f=by]{min-width:120px}
+#tx tr.unpaid td:first-child{box-shadow:inset 5px 0 var(--r)}
+#tx .fx{display:block;font-size:12px;color:var(--mute);text-align:right;padding-right:8px}
+.x{border-color:var(--line);width:40px;min-height:40px;padding:0;justify-content:center;font-size:20px}
+.empty{padding:28px;text-align:center;color:var(--mute);border:1px dashed var(--line)}
+.warn{background:var(--r);color:#fff;padding:10px 14px;font-size:14px;margin-bottom:12px}
+</style>
+<main>
+<section class="panel" id="verifikationer" role="tabpanel">
+  <h2>Verifikationer</h2>
+  <p class="lead">Varje intäkt och utgift blir en verifikation med löpnummer. Skriv beloppet i kronor – eller välj valuta och kurs, så räknas kronorna fram. Kategorin styr BAS-konto, fält i räkenskapsschemat (INK2R) och föreslagen moms. Har en medlem betalat med egna pengar väljer du henne eller honom under <b>Betald av</b>, så blir det en skuld till delägaren.</p>
+  <form class="add" id="addForm">
+    <label>Datum<input type="date" id="aD" required></label>
+    <label class="w2">Text (motpart, fakturanr, VAT-nr)<input id="aT" placeholder="Till exempel Gage Shanghai, Livehouse Ltd" required></label>
+    <label>Kategori<select id="aC"></select></label>
+    <label class="w2" id="aSL"><span id="aSLt">Såld till</span><select id="aS"></select></label>
+    <label>Valuta<select id="aCur"><option>SEK</option><option>USD</option><option>EUR</option><option>CNY</option><option>GBP</option><option>NOK</option><option>DKK</option><option>JPY</option></select></label>
+    <label id="aFxL">Belopp i valuta<input id="aFx" class="n" inputmode="decimal"></label>
+    <label id="aRateL">Kurs (kr per enhet)<input id="aRate" class="n" inputmode="decimal" placeholder="t.ex. 1,45"></label>
+    <label><span id="aAL">Belopp i kr inkl. moms</span><input id="aA" class="n" inputmode="decimal" required></label>
+    <label>Moms %<select id="aV"><option>25</option><option>12</option><option>6</option><option>0</option></select></label>
+    <label id="aDedL">Avdrag moms % <a href="#dedHelp" class="info" data-open="dedHelp">Vad är det?</a><input id="aDed" class="n" inputmode="decimal" placeholder="100"></label>
+    <label id="aByL"><span id="aByT">Betald av</span><select id="aBy"></select></label>
+    <label class="w2">Länk till kvitto eller faktura (valfritt)<input id="aL" placeholder="Klistra in delningslänken från Google Drive"></label>
+    <label class="chk"><input type="checkbox" id="aU"> Obetald faktura 31/12</label>
+    <button type="submit">Lägg till</button>
+    <div id="aH" class="hint" aria-live="polite"></div>
+  </form>
+
+  <details class="guide" id="driveHelp"><summary>Verifikationer och kvitton i Google Drive</summary>
+    <ol class="todo">
+      <li><b>Kvitton:</b> spara kvitton och fakturor i en gemensam mapp i Google Drive, t.ex. <i>Bokföring/2026/Kvitton</i>. Döp filerna med verifikationsnumret först, t.ex. <i>012 Hotell Shanghai.pdf</i>.</li>
+      <li><b>Länka:</b> högerklicka på filen i Drive → Dela → Kopiera länk, och klistra in länken i fältet <i>Kvitto (länk)</i> på verifikationen.</li>
+      <li><b>Exportera listan:</b> knappen <i>Verifikationer till Google Drive</i> sparar en CSV-fil. Ladda upp den i samma mapp och välj <i>Öppna med → Google Kalkylark</i>. Excel-exporten fungerar också – Drive öppnar den som kalkylark med alla flikar.</li>
+      <li>Alla i bandet som har tillgång till mappen ser då både listan och kvittona, och revisor eller redovisningskonsult kan få läsbehörighet till mappen.</li>
+    </ol>
+  </details>
+  <details class="guide"><summary>Vilken kategori ska vi välja?</summary><div id="catGuide"></div></details>
+  <details class="guide"><summary>Gager, streaming och skivor från och till utlandet</summary>
+    <p>Välj <b>Såld till</b> på varje intäkt. När ingen svensk moms ska tas ut skriver ni beloppet ni fakturerat eller fått utbetalt, i kronor.</p>
+    <table class="gt"><thead><tr><th>Situation</th><th>Kategori</th><th>Såld till</th><th>Momsdeklaration</th></tr></thead><tbody>
+      <tr><td>Gage från arrangör i Kina eller annat land utanför EU</td><td>Gage, spelning utomlands</td><td>Företag utanför EU – tjänst</td><td>Ruta 40</td></tr>
+      <tr><td>Gage från arrangör i annat EU-land</td><td>Gage, spelning utomlands</td><td>Företag i EU – tjänst</td><td>Ruta 39 + periodisk sammanställning</td></tr>
+      <tr><td>Streaming via distributör (t.ex. DistroKid, CD Baby, TuneCore i USA)</td><td>Streaming via distributör</td><td>Företag utanför EU – tjänst</td><td>Ruta 40</td></tr>
+      <tr><td>Streaming via svensk distributör</td><td>Streaming via distributör</td><td>Sverige</td><td>Ruta 05 och 12 (6 %)</td></tr>
+      <tr><td>YouTube</td><td>YouTube</td><td>Det bolag som betalar ut – se utbetalningsunderlaget</td><td>Ruta 39 (EU-bolag) eller 40</td></tr>
+      <tr><td>NetEase, QQ Music och andra kinesiska plattformar</td><td>Kinesiska plattformar</td><td>Företag utanför EU – tjänst</td><td>Ruta 40</td></tr>
+      <tr><td>Bandcamp, digitala köp</td><td>Bandcamp, digital försäljning</td><td>Företag utanför EU – tjänst</td><td>Ruta 40</td></tr>
+      <tr><td>Skivor/merch skickade till köpare utanför EU (även privatpersoner)</td><td>Skivor och merch till utlandet</td><td>Utanför EU – vara (export)</td><td>Ruta 36</td></tr>
+      <tr><td>Skivor till butik eller distributör i annat EU-land</td><td>Skivor och merch till utlandet</td><td>Företag i EU – vara</td><td>Ruta 35 + periodisk sammanställning</td></tr>
+      <tr><td>Skivor till privatpersoner i andra EU-länder</td><td>Skivor och merch till utlandet</td><td>Privatperson i EU – vara</td><td>Ruta 05 och 10 (svensk moms) – se OSS nedan</td></tr>
+    </tbody></table>
+    <p><b>OSS:</b> när försäljning av varor och vissa tjänster till privatpersoner i andra EU-länder sammanlagt överstiger 99 680 kr per år ska ni ta ut köparlandets moms och redovisa den via OSS i stället. Verktyget varnar när gränsen passeras.</p>
+    <p><b>Utländsk källskatt:</b> många länder, även Kina, drar skatt på gager till utländska artister. Bokför hela gaget före skatt som intäkt och lägg den dragna skatten som en egen rad med kategorin <i>Utländsk källskatt</i>. Den hamnar i fält 3.25 och bolaget kan begära avräkning mot den svenska bolagsskatten. Spara arrangörens kvitto på dragen skatt.</p>
+    <p><b>Köpt från utlandet:</b> plattforms- och distributionsavgifter från bolag utanför EU, eller tjänster från EU-bolag utan moms, får omvänd moms. Välj <b>Köpt från</b>, så hamnar momsen i ruta 21/22, 30 och 48.</p>
+  </details>
+  <details class="guide"><summary>Studiecirkel med Sensus</summary>
+    <p>Pengar från Sensus kan vara olika saker, och de bokförs olika:</p>
+    <table class="gt"><thead><tr><th>Vad ni får</th><th>Kategori</th><th>Moms</th><th>INK2R</th></tr></thead><tbody>
+      <tr><td>Bidrag till bandet för studiecirkeln, utan motprestation</td><td>Bidrag från Sensus (studiecirkel)</td><td>Ingen</td><td>3.4 Övriga rörelseintäkter</td></tr>
+      <tr><td>Betalning för att bandet spelar på ett kulturprogram eller arrangemang</td><td>Kulturprogram via Sensus</td><td>Momsfritt gage (ruta 42)</td><td>3.1 Nettoomsättning</td></tr>
+      <tr><td>Cirkelledararvode som Sensus betalar direkt till en medlem</td><td>Bokförs inte i bolaget</td><td>–</td><td>Medlemmens egen inkomst – Sensus lämnar kontrolluppgift</td></tr>
+      <tr><td>Lokal, utrustning eller material som Sensus ställer till förfogande</td><td>Bokförs inte</td><td>–</td><td>–</td></tr>
+    </tbody></table>
+    <p>Kostnader för studiecirkeln, t.ex. replokal eller strängar, bokförs i de vanliga kostnadskategorierna. Bidrag räknas inte in när verktyget räknar fram standardandelen för avdrag moms. Spara avtal och beslut från Sensus som verifikation, så att det framgår vad pengarna avser.</p>
+  </details>
+  <details class="guide" id="dedHelp"><summary>Vad betyder Avdrag moms %?</summary>
+    <p>Hur stor del av momsen på ett inköp bolaget får tillbaka (ruta 48). Bolaget får bara dra av moms på inköp som används till försäljning där ni själva tar ut moms – eller som räknas som försäljning utomlands. Gager i Sverige är momsfria, så inköp som bara hör till svenska spelningar får 0 %. Den moms ni inte får dra av blir en kostnad i stället.</p>
+    <table class="gt"><thead><tr><th>Skriv</th><th>När</th><th>Exempel</th></tr></thead><tbody>
+      <tr><td><b>100</b></td><td>Används bara till försäljning med moms eller till utlandet</td><td>Skivpressning, merch, studiotid för en skiva, turné i Kina</td></tr>
+      <tr><td><b>0</b></td><td>Används bara till momsfria gager i Sverige, kulturprogram eller verksamhet som bara finansieras med bidrag</td><td>Hyrbil till en spelning i Göteborg, inhyrd ljudtekniker för en svensk gage-spelning</td></tr>
+      <tr><td><b>En andel</b></td><td>Används till båda</td><td>Replokal, instrument, försäkring som gäller allt</td></tr>
+      <tr><td><i>tomt</i></td><td>Standardandelen från Inställningar används</td><td>Verktyget räknar fram en andel utifrån er försäljning</td></tr>
+    </tbody></table>
+  </details>
+  <div class="filter"><input id="q" type="search" placeholder="Sök i text eller kategori" aria-label="Sök"><span class="small" id="txCount"></span></div>
+  <div id="exNote" class="small"></div>
+  <div class="txwrap"><table id="tx">
+    <thead><tr><th>Ver</th><th>Datum</th><th>Text</th><th>Kategori</th><th>Land / typ</th><th class="r">Belopp kr</th><th>Moms %</th><th>Avdrag % <a href="#dedHelp" class="info" data-open="dedHelp">?</a></th><th class="r">Bokförs</th><th>Konto</th><th>INK2R</th><th>Betald av / delägare</th><th>Kvitto (länk)</th><th>Obetald</th><th></th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</section>
+
+<style>
+.boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));border-top:2px solid var(--ink);border-left:2px solid var(--ink)}
+.box{border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);padding:10px 12px;display:grid;gap:2px;align-content:start;background:var(--field)}
+.box .no{font-weight:700;font-size:14px}.box .nm{font-size:13px;color:var(--mute);min-height:34px}
+.box .v{font-size:22px;font-weight:700;text-align:right}
+.box.key{background:var(--r);color:#fff}.box.key .nm{color:#fff;opacity:.85}
+.seg{display:inline-flex;border:2px solid var(--ink);margin-bottom:16px;flex-wrap:wrap}
+.seg button{border:0;min-height:40px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.period{margin-bottom:24px}.period h3{font-size:19px;margin:0 0 8px}
+.ps{margin-top:12px;border-left:5px solid var(--r);padding-left:12px}.ps h4{font-size:16px}.ps table{max-width:720px}
+</style>
+<section class="panel" id="moms" role="tabpanel">
+  <h2>Momsdeklaration</h2>
+  <p class="lead">Rutorna att fylla i för varje period. Bara rutor med belopp visas, plus 05, 48 och 49. Ruta 49 är positiv när bolaget ska betala och negativ när det får tillbaka.</p>
+  <div class="seg" id="perSeg"><button data-per="manad">Månad</button><button data-per="kvartal">Kvartal</button><button data-per="ar">Helår</button></div>
+  <div id="momsOut"></div>
+</section>
+
+<style>
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:18px}
+.card{background:var(--plane);padding:18px;display:grid;gap:12px;align-content:start;border-top:4px solid var(--ink)}
+.card h3{font-size:18px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:10px;align-items:center;font-size:15px}
+.f .t{display:grid}.f .t small{color:var(--mute);font-size:13px}
+.f .calc{text-align:right;font-weight:700;padding-right:10px}
+.mt td,.mt th{padding:8px 6px}
+.mt tfoot td{font-weight:700;border-top:2px solid var(--ink)}
+.mt td input{min-height:40px;padding:6px 8px}
+.k10 h3 .small{font-weight:400}
+.k10t td{padding:6px 4px;font-size:14px}.k10t tr.sum td{font-weight:700;border-top:2px solid var(--ink)}
+details.guide ul{max-width:85ch;padding-left:20px}details.guide li{margin-bottom:6px}
+</style>
+<section class="panel" id="delagare" role="tabpanel">
+  <h2>Delägare</h2>
+  <p class="lead">Vad bolaget är skyldigt varje medlem (utlägg och lån), vad som betalats ut som lön och utdelning, och underlag för varje medlems K10.</p>
+  <div id="delOut"></div>
+</section>
+<section class="panel" id="bokslut" role="tabpanel">
+  <h2>Bokslut</h2>
+  <p class="lead">Ingående balanser från förra årets årsredovisning, och poster som inte syns i verifikationerna. Gråa summor räknas fram. Aktiebolag gör årsredovisning (oftast enligt K2) – det här är underlaget.</p>
+  <div class="cols" id="bokslutOut"></div>
+</section>
+
+<style>
+.steps{display:grid;gap:30px}
+.step h3{font-size:21px;margin-bottom:4px}.step>p{margin:0 0 10px;color:var(--mute);max-width:78ch}
+.rl{display:grid;grid-template-columns:64px minmax(0,1fr) 150px 92px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.rl .no{font-weight:700}.rl .nm small{display:block;color:var(--mute);font-size:13px}
+.rl .v{text-align:right;font-size:18px;font-weight:700}
+.rl.zero{opacity:.45}.rl.zero button{visibility:hidden}
+.rl.key{background:var(--r);color:#fff;padding-inline:8px}.rl.key small{color:#fff;opacity:.85}.rl.key button{border-color:#fff;color:#fff}
+.rl button{min-height:36px;padding:4px 10px;font-size:13px;justify-content:center}
+.tag{font-size:12px;font-weight:700;border:1px solid currentColor;padding:0 5px;margin-right:6px}
+@media(max-width:600px){.rl{grid-template-columns:52px minmax(0,1fr) auto}.rl button{grid-column:2/-1;justify-self:end}}
+.todo{display:grid;gap:8px;padding-left:20px;max-width:85ch}
+.pre{white-space:pre-wrap;font:14px/1.5 Archivo,sans-serif;background:var(--field);border:1px solid var(--line);padding:12px;margin:0;max-height:420px;overflow:auto}
+.cols+.cols,.step .cols{margin-top:14px}
+</style>
+<section class="panel" id="deklaration" role="tabpanel">
+  <h2>Så deklarerar bolaget</h2>
+  <p class="lead">Inkomstdeklaration 2 består av första sidan, räkenskapsschemat (INK2R) och skattemässiga justeringar (INK2S) – alla tre ska alltid lämnas. Fält med 0 lämnar ni tomma. Belopp i hela kronor.</p>
+  <div class="steps" id="deklOut"></div>
+</section>
+<section class="panel" id="installningar" role="tabpanel">
+  <h2>Inställningar</h2>
+  <p class="lead">Bolagets grunduppgifter, delägare och skattemässiga justeringar.</p>
+  <div class="cols" id="setOut"></div>
+</section>
+<p class="small" style="margin-top:40px;max-width:90ch">Regler för 2026: bolagsskatt 20,6 %, periodiseringsfond högst 25 %, schablonintäkt på periodiseringsfonder med statslåneräntan 2,55 %, arbetsgivaravgift 31,42 %, direktavdrag för inventarier under 29 600 kr och grundbelopp i K10 på fyra inkomstbasbelopp (322 400 kr) fördelat efter ägarandel. Verktyget är ett underlag och ersätter inte en årsredovisning eller en redovisningskonsult – kontrollera alltid mot Skatteverkets anvisningar.</p>
+</main>
+
+<script>
+{
+const KEY='olmlm-v1',AG=0.3142,TAX=0.206,GRUND=322400,OSS=99680;
+const G={il:'Intäkter – live',is:'Intäkter – skivor och merch',id:'Intäkter – digitalt och rättigheter',io:'Övriga intäkter',sf:'Intäkter – studieförbund (Sensus)',km:'Musiker, studio och teknik',ks:'Skivor och merch',ku:'Instrument och utrustning',kt:'Turné och resor',kd:'Drift och administration',kx:'Särskilda kostnader och skatter',pd:'Lön, delägare och eget kapital',sk:'Skattekontot'};
+const CATS=[
+ {k:'gage_se',g:'il',n:'Gage, spelning i Sverige',t:'in',bas:'3004',r:'3.1',v:0,m42:1,h:'Arvode från arrangör för en spelning i Sverige. Momsfritt – bandet framför musik inför publik.'},
+ {k:'gage_utl',g:'il',n:'Gage, spelning utomlands (t.ex. Kina)',t:'in',bas:'3305',r:'3.1',v:0,dst:'x_bt',h:'Gage från utländsk arrangör. Ingen svensk moms. Bokför beloppet före källskatt och lägg dragen skatt som egen rad (Utländsk källskatt).'},
+ {k:'biljett',g:'il',n:'Biljettintäkter, egen konsert',t:'in',bas:'3003',r:'3.1',v:6,h:'När bolaget själv arrangerar och säljer entré i Sverige. 6 % moms. Utomlands: välj Utförd och beskattad utomlands.'},
+ {k:'skiva_se',g:'is',n:'Skivor och merch, försäljning i Sverige',t:'in',bas:'3001',r:'3.1',v:25,h:'CD, vinyl, kassetter, tröjor – på konsert, i webbshop eller till butik i Sverige. 25 % moms.'},
+ {k:'skiva_utl',g:'is',n:'Skivor och merch till utlandet',t:'in',bas:'3105',r:'3.1',v:0,dst:'x_v',vara:1,h:'Fysiska varor som skickas till köpare utomlands – även Bandcamp-beställningar ni skickar själva. Välj land/typ: export, EU-företag eller EU-privatperson.'},
+ {k:'streaming',g:'id',n:'Streaming via distributör (Spotify, Apple m.fl.)',t:'in',bas:'3305',r:'3.1',v:6,dst:'x_bt',h:'Utbetalning från distributör som DistroKid, CD Baby, TuneCore eller Amuse. Välj Såld till efter vilket land distributören finns i.'},
+ {k:'youtube',g:'id',n:'YouTube',t:'in',bas:'3308',r:'3.1',v:6,dst:'eu_bt',h:'Intäkter från YouTube. Kontrollera vilket Google-bolag som betalar ut (Irland = EU-företag, USA = utanför EU).'},
+ {k:'kina',g:'id',n:'NetEase, QQ Music och andra kinesiska plattformar',t:'in',bas:'3305',r:'3.1',v:6,dst:'x_bt',h:'Streaming- och licensintäkter från kinesiska plattformar. Ingen svensk moms.'},
+ {k:'bandcamp',g:'id',n:'Bandcamp, digital försäljning',t:'in',bas:'3305',r:'3.1',v:6,dst:'x_bt',h:'Utbetalning för digitala köp. Bokför bruttobeloppet och lägg Bandcamps avgift som kostnad (Plattformsavgifter).'},
+ {k:'royalty_se',g:'id',n:'STIM, SAMI och andra svenska rättighetsersättningar',t:'in',bas:'3003',r:'3.1',v:6,h:'Ersättning för upphovsrätt och framförande. Oftast 6 % moms – kontrollera avräkningen.'},
+ {k:'synk',g:'id',n:'Synk och licensiering (film, reklam, spel)',t:'in',bas:'3003',r:'3.1',v:6,h:'När någon får använda er musik. 6 % i Sverige; till utländskt företag: välj Såld till.'},
+ {k:'bidrag',g:'io',n:'Bidrag och stöd (Kulturrådet, Musikverket m.fl.)',t:'in',bas:'3980',r:'3.4',v:0,h:'Offentliga bidrag till turné eller skivprojekt. Ingen moms.'},
+ {k:'sensus_bidrag',g:'sf',n:'Bidrag från Sensus (studiecirkel)',t:'in',bas:'3989',r:'3.4',v:0,h:'Pengar som Sensus betalar till bandet för studiecirkelverksamheten, utan att bandet säljer något i gengäld. Ingen moms, men skattepliktig intäkt i bolaget. Gäller bidraget nästa år: lägg den delen som förutbetald intäkt (2.50).'},
+ {k:'sensus_kultur',g:'sf',n:'Kulturprogram via Sensus (ersättning för spelning)',t:'in',bas:'3004',r:'3.1',v:0,m42:1,h:'När Sensus betalar bandet för att spela på ett kulturprogram eller arrangemang. Räknas som gage – momsfritt.'},
+ {k:'ovr_salj',g:'io',n:'Övrig försäljning med moms',t:'in',bas:'3001',r:'3.1',v:25,h:'Annan försäljning, t.ex. uthyrning av backline.'},
+ {k:'ranta_in',g:'io',n:'Ränteintäkt',t:'in',bas:'8310',r:'3.16',v:0,h:'Ränta på bolagets konto. Ränta på skattekontot är skattefri – för in den i 4.5c under Inställningar.'},
+ {k:'musiker',g:'km',n:'Inhyrda musiker med F-skatt',t:'ut',bas:'6550',r:'3.7',v:0,h:'Musiker som fakturerar bolaget för att spela. Deras gage är normalt momsfritt (0 %). Kontrollera att de har F-skatt – annars: Arvode utan F-skatt.'},
+ {k:'tekniker',g:'km',n:'Ljudtekniker, ljus, roddare med F-skatt',t:'ut',bas:'6550',r:'3.7',v:25,h:'Tekniska tjänster har 25 % moms. Kontrollera F-skatt.'},
+ {k:'studio',g:'km',n:'Studio, inspelning, mix och mastering',t:'ut',bas:'6550',r:'3.7',v:25,h:'Studiotid, producent, mixning, mastering.'},
+ {k:'utanf',g:'km',n:'Arvode till person utan F-skatt (räknas som lön)',t:'lon',bas:'7210',r:'3.8',v:0,h:'Har mottagaren inte F-skatt ska bolaget dra 30 % skatt, betala arbetsgivaravgift och lämna arbetsgivardeklaration. Skriv bruttoarvodet – arbetsgivaravgiften läggs till automatiskt.'},
+ {k:'tillv',g:'ks',n:'Skivpressning och merch-tillverkning',t:'ut',bas:'4010',r:'3.6',v:25,h:'Pressning av CD/vinyl, omslag, tryck av tröjor. Lager vid årets slut anges under Bokslut.'},
+ {k:'frakt',g:'ks',n:'Porto och frakt',t:'ut',bas:'6250',r:'3.7',v:25,h:'Paket och frakt har oftast 25 % moms. Frimärken för brev saknar moms – ändra till 0 %.'},
+ {k:'plattform',g:'ks',n:'Plattforms- och distributionsavgifter',t:'ut',bas:'6590',r:'3.7',v:25,src:'x_t',h:'Bandcamp-, DistroKid-, PayPal- och Stripe-avgifter. Från bolag utanför EU: Utanför EU – tjänst (omvänd moms).'},
+ {k:'inv_small',g:'ku',n:'Instrument och utrustning under 29 600 kr',t:'ut',bas:'5410',r:'3.7',v:25,h:'Gitarrer, pedaler, mikrofoner, in-ear. Under 29 600 kr exkl. moms per inköp: dras av direkt.'},
+ {k:'inv_big',g:'ku',n:'Instrument och utrustning över 29 600 kr (skrivs av)',t:'inv',bas:'1220',r:'2.4',v:25,h:'Dyrare backline, PA eller dator. Bokförs som tillgång och skrivs av – avskrivningen görs under Bokslut.'},
+ {k:'forbruk',g:'ku',n:'Strängar, skinn, kablar och reparationer',t:'ut',bas:'5460',r:'3.7',v:25,h:'Slitdelar, service och reparation.'},
+ {k:'hyra_utr',g:'ku',n:'Hyra av backline och utrustning',t:'ut',bas:'5220',r:'3.7',v:25,h:'Hyrd utrustning till spelningar och turnéer.'},
+ {k:'resor',g:'kt',n:'Resor (flyg, tåg, buss)',t:'ut',bas:'5800',r:'3.7',v:6,h:'Persontransporter 6 % i Sverige. Utlandsresor saknar ofta svensk moms – välj Köpt från.'},
+ {k:'hotell',g:'kt',n:'Hotell och logi',t:'ut',bas:'5800',r:'3.7',v:12,h:'Hotell i Sverige 12 %. Hotell utomlands: Utländsk moms på kvittot.'},
+ {k:'bil',g:'kt',n:'Hyrbil, turnébuss och bränsle',t:'ut',bas:'5800',r:'3.7',v:25,h:'Hyrbil och bränsle 25 %.'},
+ {k:'turne_avg',g:'kt',n:'Visum, arbetstillstånd och turnéavgifter',t:'ut',bas:'6990',r:'3.7',v:0,h:'Visum för Kina, carnet, avgifter till myndigheter. Ingen moms.'},
+ {k:'replokal',g:'kd',n:'Replokal och förråd',t:'ut',bas:'5010',r:'3.7',v:25,h:'Lokalhyra saknar ofta moms – ändra då till 0 %.'},
+ {k:'marknad',g:'kd',n:'Marknadsföring, foto, video, annonser',t:'ut',bas:'5910',r:'3.7',v:25,h:'Musikvideo, pressfoton, annonser, affischer.'},
+ {k:'it',g:'kd',n:'Hemsida, programvara och abonnemang',t:'ut',bas:'6540',r:'3.7',v:25,h:'Webbhotell, DAW, plugins, molnlagring. Utländska abonnemang: välj Köpt från.'},
+ {k:'tele',g:'kd',n:'Telefon och internet',t:'ut',bas:'6212',r:'3.7',v:25,h:'Bolagets abonnemang.'},
+ {k:'redov',g:'kd',n:'Redovisning, revision och juridik',t:'ut',bas:'6530',r:'3.7',v:25,h:'Bokföringsprogram, redovisningskonsult, avtalsjurist.'},
+ {k:'forsakr',g:'kd',n:'Försäkringar',t:'ut',bas:'6310',r:'3.7',v:0,h:'Instrument- och ansvarsförsäkring. Ingen moms.'},
+ {k:'bank',g:'kd',n:'Bank-, kort- och valutaavgifter',t:'ut',bas:'6570',r:'3.7',v:0,h:'Avgifter för konto, Swish, kortterminal och valutaväxling.'},
+ {k:'myndavg',g:'kd',n:'Bolagsverket och andra avgifter',t:'ut',bas:'6990',r:'3.7',v:0,h:'Registreringsavgifter m.m.'},
+ {k:'ovrigt',g:'kd',n:'Övriga kostnader',t:'ut',bas:'6990',r:'3.7',v:25,h:'Det som inte passar någon annan kategori.'},
+ {k:'repr',g:'kx',n:'Representation, måltider (ej avdragsgill)',t:'ut',bas:'6072',r:'3.7',v:12,nd:1,h:'Mat och dryck med arrangörer och samarbetspartner. Förs automatiskt till INK2S 4.3c.'},
+ {k:'ejavdrag',g:'kx',n:'Ej avdragsgilla kostnader (böter, gåvor, förseningsavgifter)',t:'ut',bas:'6992',r:'3.7',v:0,nd:1,h:'Förs automatiskt till INK2S 4.3c.'},
+ {k:'ranta_ut',g:'kx',n:'Räntekostnader',t:'ut',bas:'8410',r:'3.18',v:0,h:'Ränta på lån och kostnadsränta på skattekontot (den senare är inte avdragsgill – lägg den i 4.3c).'},
+ {k:'kallskatt',g:'kx',n:'Utländsk källskatt på gage eller royalty',t:'skatt',bas:'8980',r:'3.25',v:0,h:'Skatt som arrangören eller plattformen drog innan utbetalning. Hamnar i 3.25 och kan avräknas mot bolagsskatten.'},
+ {k:'lon',g:'pd',n:'Lön till medlem eller anställd (brutto)',t:'lon',bas:'7210',r:'3.8',v:0,mem:1,h:'Skriv bruttolönen. Arbetsgivaravgift 31,42 % läggs till automatiskt. Glöm inte skatteavdrag och arbetsgivardeklaration varje månad.'},
+ {k:'aterbet',g:'pd',n:'Återbetalning av utlägg eller lån till medlem',t:'lanut',bas:'2893',r:'2.48',v:0,mem:1,h:'När bolaget betalar tillbaka pengar som en medlem lagt ut.'},
+ {k:'lan_in',g:'pd',n:'Lån från medlem till bolaget',t:'lanin',bas:'2893',r:'2.48',v:0,mem:1,h:'När en medlem sätter in egna pengar som lån.'},
+ {k:'tillskott',g:'pd',n:'Aktieägartillskott eller nyemission',t:'eqin',bas:'2093',r:'2.28',v:0,mem:1,h:'Pengar som skjuts till som eget kapital, inte som lån.'},
+ {k:'utdelning',g:'pd',n:'Utdelning till medlem',t:'utd',bas:'2098',r:'2.28',v:0,mem:1,h:'Beslutas på bolagsstämman och tas från fritt eget kapital. Inte en kostnad. Varje medlem redovisar på sin K10.'},
+ {k:'momsbet',g:'sk',n:'Moms betald till skattekontot',t:'mut',bas:'2650',r:'2.48',v:0,h:'När momsen betalas.'},
+ {k:'momsater',g:'sk',n:'Moms tillbaka från skattekontot',t:'min',bas:'2650',r:'2.48',v:0,h:'När bolaget får tillbaka moms.'},
+ {k:'prel',g:'sk',n:'Preliminär skatt (F-skatt) betald',t:'prel',bas:'2518',r:'2.49',v:0,h:'Bolagets debiterade preliminärskatt. Stäms av mot den beräknade bolagsskatten.'}
+];
+const CAT=Object.fromEntries(CATS.map(c=>[c.k,c]));
+const SRC={se:{n:'Sverige'},eu_v:{n:'EU-land – vara, utan moms (omvänd)',rc:1,box:'20'},eu_t:{n:'EU-land – tjänst, utan moms (omvänd)',rc:1,box:'21'},x_t:{n:'Utanför EU – tjänst (omvänd)',rc:1,box:'22'},imp:{n:'Utanför EU – vara (import)',rc:1,box:'50'},utl:{n:'Utlandet – utländsk moms på kvittot',foreign:1}};
+const DST={se:{n:'Sverige'},eu_bt:{n:'Företag i EU – tjänst',nov:1,box:'39',ps:'Tjänst',bas:'3308'},x_bt:{n:'Företag utanför EU – tjänst',nov:1,box:'40',bas:'3305'},eu_bv:{n:'Företag i EU – vara',nov:1,box:'35',ps:'Vara',bas:'3108'},x_v:{n:'Utanför EU – vara (export)',nov:1,box:'36',bas:'3105'},eu_pv:{n:'Privatperson i EU – vara (svensk moms)',oss:1,bas:'3106'},priv:{n:'Privatperson utomlands – tjänst (svensk moms)'},ute:{n:'Utförd och beskattad utomlands (t.ex. entré där)',nov:1,box:'40',bas:'3305'}};
+const OUT={25:['30','60'],12:['31','61'],6:['32','62']};
+const BOXES=[['05','Momspliktig försäljning (exkl. moms)','s05'],['10','Utgående moms 25 %','u25'],['11','Utgående moms 12 %','u12'],['12','Utgående moms 6 %','u6'],['20','Inköp av varor från annat EU-land','b20'],['21','Inköp av tjänster från annat EU-land','b21'],['22','Inköp av tjänster från land utanför EU','b22'],['30','Utgående moms 25 % på inköp','o30'],['31','Utgående moms 12 % på inköp','o31'],['32','Utgående moms 6 % på inköp','o32'],['35','Försäljning av varor till annat EU-land','s35'],['36','Försäljning av varor utanför EU','s36'],['39','Tjänster till företag i annat EU-land','s39'],['40','Övrig försäljning av tjänster utomlands','s40'],['42','Övrig försäljning m.m. (momsfri)','s42'],['48','Ingående moms att dra av','i48'],['50','Beskattningsunderlag vid import','b50'],['60','Utgående moms 25 % på import','o60'],['61','Utgående moms 12 % på import','o61'],['62','Utgående moms 6 % på import','o62']];
+const ALWAYS=['05','48','49'];
+const blankM=()=>Object.fromEntries(BOXES.map(b=>[b[2],0]));
+const isMv=c=>c.t==='in'||c.t==='ut'||c.t==='inv';const isUt=c=>c.t==='ut'||c.t==='inv';
+let nid=1;
+const tx=(d,text,cat,amt,x={})=>Object.assign({id:nid++,d,text,cat,amt,v:CAT[cat].v,src:CAT[cat].src||'se',dst:CAT[cat].dst||'se',by:'',ded:'',u:false,cur:'SEK'},x);
+const DEFO={bank:0,ak:25000,fritt:0,pfIng:0,pfAter:0,pf:0,momsIng:0,skattIng:0,delIng:0,invIng:0,lager1:0,lager2:0,avskr:0,f221:0,f223:0,s241:0,s250:0,B26:'',s43cx:0,s45c:0,s46d:0,s413:0,s414a:0,slr:2.55};
+const sample=()=>({name:'Our Last Hope Lost Hope AB',org:'',year:2026,momsreg:true,per:'kvartal',ded:100,sample:true,
+ mem:[1,2,3,4,5,6].map(i=>({n:'Medlem '+i,p:16.67})),
+ o:Object.assign({},DEFO,{bank:42000,fritt:29000,lager1:12000,lager2:9000}),
+ tx:[tx('2026-01-20','Vinylpressning 300 ex, Pressverket','tillv',30000),
+  tx('2026-02-14','Gage Klubb Nord, Göteborg','gage_se',18000),
+  tx('2026-02-14','Ljudtekniker Göteborg, faktura 112','tekniker',5000,{ded:'0'}),
+  tx('2026-03-02','DistroKid årsavgift (USA)','plattform',450,{src:'x_t'}),
+  tx('2026-03-31','DistroKid utbetalning kv 1','streaming',6400,{cur:'USD',fx:610,rate:10.49}),
+  tx('2026-04-18','Gage Shanghai, Livehouse Ltd','gage_utl',48300,{cur:'CNY',fx:33000,rate:1.4636}),
+  tx('2026-04-18','Kinesisk källskatt på gage','kallskatt',4830,{cur:'CNY',fx:3300,rate:1.4636}),
+  tx('2026-04-10','Flyg Stockholm–Shanghai, 6 personer','resor',39000,{src:'utl',v:0}),
+  tx('2026-04-25','Merch på konsert, Stockholm','skiva_se',7500),
+  tx('2026-05-06','Strängar och skinn – utlägg','forbruk',1250,{by:'2'}),
+  tx('2026-06-30','NetEase utbetalning halvår 1','kina',3900,{cur:'CNY',fx:2660,rate:1.4662}),
+  tx('2026-08-15','YouTube-utbetalning','youtube',1800),
+  tx('2026-09-01','Inhyrd keyboardist, gage Malmö','musiker',4000,{ded:'0'}),
+  tx('2026-09-30','Bandcamp utbetalning','bandcamp',5200),
+  tx('2026-10-12','Vinyl till skivbutik i Tyskland, DE123456789','skiva_utl',4800,{dst:'eu_bv'}),
+  tx('2026-11-05','Replokal kv 4','replokal',6000,{v:0}),
+  tx('2026-11-20','Återbetalning utlägg strängar','aterbet',1250,{by:'2'}),
+  tx('2026-10-01','Sensus, bidrag studiecirkel hösten','sensus_bidrag',3600)]});
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.tx))S=sample();
+function fix(){const d=sample();S.o=Object.assign({},DEFO,S.o||{});for(const k of['name','org','year','momsreg','per','ded'])if(S[k]===undefined)S[k]=d[k];
+  if(!Array.isArray(S.mem)||!S.mem.length)S.mem=d.mem;S.k10=Object.assign({lon:0,utd:0},S.k10||{});S.mem.forEach(m=>{for(const[k,v]of Object.entries({res:'se',omk:Math.round((parseFloat(S.o.ak)||0)/S.mem.length),sparat:0,gs:100,mtax:50,kup:''}))if(m[k]===undefined)m[k]=v;if(m.res==='utl'&&+m.kup===30)m.kup=''});S.tx.forEach(t=>{if(!CAT[t.cat])t.cat='ovrigt'});nid=Math.max(0,...S.tx.map(t=>+t.id||0))+1;S.tx.forEach(t=>{if(!t.id)t.id=nid++})}
+fix();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const nf=new Intl.NumberFormat('sv-SE',{maximumFractionDigits:0}),nf2=new Intl.NumberFormat('sv-SE',{maximumFractionDigits:4});
+const kr=v=>nf.format(Math.round(v)).replace('-','−')+' kr';
+const ab=v=>nf.format(Math.abs(Math.round(v)));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=s=>{const v=parseFloat(String(s??'').replace(/[\s ]/g,'').replace('−','-').replace(',','.'));return isFinite(v)?v:0};
+const show=v=>v===''||v==null?'':String(v).replace('.',',');
+const msg=t=>{$('msg').textContent=t};
+const memName=i=>S.mem[+i]?.n||('Medlem '+(+i+1));
+
+/* ---------- beräkningar ---------- */
+function calc(){
+  const o=S.o,R={},F={},months={},ps=[],mm=S.mem.map(()=>({utl:0,ater:0,lan:0,lon:0,utd:0,till:0}));
+  let bank=num(o.bank),utg=0,ing=0,momsPaid=0,nd=0,invNew=0,kund=0,lev=0,prel=0,eqin=0,utd=0,ftax=0,ossSum=0,needReg=false,salesTax=0,salesFree=0;
+  const rows=[...S.tx].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.id-b.id);
+  rows.forEach((t,i)=>{
+    const c=CAT[t.cat]||CAT.ovrigt,a=num(t.amt),mv=isMv(c);
+    const src=isUt(c)?(SRC[t.src]?t.src:'se'):'se',sd=SRC[src];
+    const dst=c.t==='in'?(DST[t.dst]?t.dst:'se'):'se',dd2=DST[dst];
+    const ded=Math.min(100,Math.max(0,t.ded===undefined||t.ded===''?num(S.ded):num(t.ded)))/100;
+    let v=mv?num(t.v):0,val=a,m=0,dd=0,base=0,rcOn=false;
+    if(c.t==='in'){if(!S.momsreg||dd2.nov)v=0;val=a/(1+v/100);m=a-val}
+    else if(isUt(c)){
+      if(sd.foreign)v=0;
+      else if(sd.rc){rcOn=S.momsreg||src==='eu_t'||src==='x_t';if(!S.momsreg&&rcOn)needReg=true;if(rcOn){base=a;m=a*v/100;dd=S.momsreg?m*ded:0;val=a+m-dd}else v=0}
+      else{if(!S.momsreg)v=0;const net=a/(1+v/100);m=a-net;dd=S.momsreg?m*ded:0;val=net+m-dd}
+    }else if(c.t==='lon')val=a*(1+AG);
+    t._ver=i+1;t._net=val;t._m=m;t._dd=dd;t._src=src;t._dst=dst;t._rc=rcOn;
+    t._bas=c.t==='in'&&dd2.bas?dd2.bas:c.bas;t._r=c.r;
+    if(c.t==='in'||c.t==='ut'||c.t==='lon'||c.t==='skatt'){R[c.r]=(R[c.r]||0)+val;if(c.nd)nd+=val}
+    if(c.t==='skatt')ftax+=val;
+    if(c.t==='inv')invNew+=val;
+    if(c.t==='in'&&!['bidrag','ranta_in','sensus_bidrag'].includes(c.k)){if(c.k==='gage_se'||c.k==='sensus_kultur')salesFree+=val;else salesTax+=val}
+    const mk=(t.d||'').slice(0,7)||'okänd',M=months[mk]??=blankM();
+    if(c.t==='in'){
+      if(v>0){M.s05+=val;M['u'+v]=(M['u'+v]||0)+m;utg+=m;if(dd2.oss)ossSum+=val}
+      else if(S.momsreg&&dd2.box){M['s'+dd2.box]+=val;if(dd2.ps)ps.push({mk,text:t.text,typ:dd2.ps,box:dd2.box,amt:val})}
+      else if(c.m42&&S.momsreg)M.s42+=val;
+    }
+    if(isUt(c)){if(rcOn){M['b'+sd.box]+=base;const oc=OUT[v]?OUT[v][src==='imp'?1:0]:null;if(oc){M['o'+oc]+=m;utg+=m}}M.i48+=dd;ing+=dd}
+    const mi=t.by!==''&&t.by!=null&&S.mem[+t.by]?+t.by:-1;
+    if(c.mem&&mi>=0){const x=mm[mi];if(c.t==='lon')x.lon+=a;if(c.t==='lanut')x.ater+=a;if(c.t==='lanin')x.lan+=a;if(c.t==='utd')x.utd+=a;if(c.t==='eqin')x.till+=a}
+    if(c.t==='eqin')eqin+=a;if(c.t==='utd')utd+=a;if(c.t==='prel')prel+=a;
+    if(t.u&&mv){if(c.t==='in')kund+=a;else lev+=a;return}
+    if(isUt(c)&&!c.mem&&mi>=0){mm[mi].utl+=a;return}
+    const sign={in:1,ut:-1,inv:-1,lon:-1,skatt:-1,utd:-1,lanin:1,lanut:-1,eqin:1,mut:-1,min:1,prel:-1}[c.t]??0;
+    bank+=sign*(c.t==='lon'?val:a);
+    if(c.t==='mut')momsPaid+=a;if(c.t==='min')momsPaid-=a;
+  });
+  const g=k=>R[k]||0;
+  R['3.6']=g('3.6')+num(o.lager1)-num(o.lager2);R['3.9']=num(o.avskr);
+  const inT=g('3.1')+g('3.4')+g('3.16'),utT=g('3.5')+g('3.6')+g('3.7')+g('3.8')+g('3.9')+g('3.18');
+  const R0=inT-utT,ater=num(o.pfAter),schab=Math.round(num(o.pfIng)*num(o.slr)/100);
+  const s43c=nd+num(o.s43cx),s45c=num(o.s45c),s46d=num(o.s46d),s413=num(o.s413),s414a=num(o.s414a);
+  const adj=s43c-s45c+schab+s46d+s413-s414a;
+  const pfMax=Math.max(0,Math.floor((R0+ater+adj)*0.25)),pf=Math.min(num(o.pf),pfMax);
+  R['3.21']=ater;R['3.22']=pf;
+  const rbt=R0+ater-pf,taxable=rbt+adj,bskatt=taxable>0?Math.round(taxable*TAX):0;
+  R['3.25']=bskatt+ftax;const res=rbt-R['3.25'];R['3.26']=Math.max(0,res);R['3.27']=Math.max(0,-res);
+  const S2={'4.1':Math.max(0,res),'4.2':Math.max(0,-res),'4.3a':R['3.25'],'4.3c':s43c,'4.5c':s45c,'4.6a':schab,'4.6d':s46d,'4.13':s413,'4.14a':s414a,'4.15':Math.max(0,taxable),'4.16':Math.max(0,-taxable)};
+  /* balans */
+  const debt=num(o.delIng)+mm.reduce((s,x)=>s+x.utl+x.lan-x.ater,0);
+  const moms=num(o.momsIng)+utg-ing-momsPaid,skatt=num(o.skattIng)+bskatt-prel;
+  F['2.4']=num(o.invIng)+invNew-num(o.avskr);F['2.15']=num(o.lager2);F['2.19']=kund;
+  F['2.21']=num(o.f221)+(moms<0?-moms:0)+(skatt<0?-skatt:0);F['2.23']=num(o.f223);
+  F['2.26']=o.B26===''||o.B26==null?bank:num(o.B26);
+  F['2.27']=num(o.ak);F['2.29']=num(o.pfIng)-ater+pf;F['2.41']=num(o.s241);F['2.45']=lev;
+  F['2.48']=debt+(moms>0?moms:0);F['2.49']=skatt>0?skatt:0;F['2.50']=num(o.s250);
+  const assets=F['2.4']+F['2.15']+F['2.19']+F['2.21']+F['2.23']+F['2.26'];
+  F['2.28']=assets-F['2.27']-F['2.29']-F['2.41']-F['2.45']-F['2.48']-F['2.49']-F['2.50'];
+  const frittExp=num(o.fritt)+eqin-utd+res;
+  S2['4.20']=Math.max(0,debt);
+  for(const k of['3.1','3.4','3.5','3.6','3.7','3.8','3.9','3.16','3.18','3.21','3.22','3.25','3.26','3.27'])R[k]=R[k]||0;
+  for(const k in R)R[k]=Math.round(R[k]);for(const k in F)F[k]=Math.round(F[k]);for(const k in S2)S2[k]=Math.round(S2[k]);
+  return {R,F,S2,rows,months,ps,mm,R0eq:eqin-utd,utg,ing,momsPaid,moms,bank,inT,utT,rbt,res,taxable,bskatt,ftax,prel,pfMax,debt,frittExp,invNew,ossSum,needReg,
+    avskrF:Math.round((num(o.invIng)+invNew)*0.3),dedShare:salesTax+salesFree?Math.round(salesTax/(salesTax+salesFree)*100):100,schab};
+}
+
+/* ---------- verifikationer ---------- */
+const opts=(obj,sel)=>Object.entries(obj).map(([k,v])=>`<option value="${k}"${k===(sel||'se')?' selected':''}>${esc(v.n)}</option>`).join('');
+const catOpts=sel=>Object.entries(G).map(([g,gn])=>`<optgroup label="${esc(gn)}">${CATS.filter(c=>c.g===g).map(c=>`<option value="${c.k}"${c.k===sel?' selected':''}>${esc(c.n)}</option>`).join('')}</optgroup>`).join('');
+const vatOpts=sel=>[25,12,6,0].map(v=>`<option${+sel===v?' selected':''}>${v}</option>`).join('');
+const byOpts=(sel,c)=>(c.mem?'<option value="">Välj medlem</option>':'<option value="">Bolagets konto</option>')+S.mem.map((m,i)=>`<option value="${i}"${String(sel)===String(i)?' selected':''}>${esc(m.n)}${c.mem?'':' (utlägg)'}</option>`).join('');
+function renderTx(){
+  const C=calc(),q=$('q').value.trim().toLowerCase();
+  const list=C.rows.filter(t=>!q||(t.text+' '+(CAT[t.cat]?.n||'')).toLowerCase().includes(q));
+  $('txCount').textContent=`${list.length} av ${S.tx.length} verifikationer`;
+  $('exNote').textContent=S.sample?'Exempeldata är ifyllda så att ni ser hur det fungerar. Rensa dem under Inställningar.':'';
+  const tb=document.querySelector('#tx tbody');
+  if(!S.tx.length){tb.innerHTML=`<tr><td colspan="15"><div class="empty">Inga verifikationer ännu. Lägg till den första ovan.</div></td></tr>`;return}
+  tb.innerHTML=list.map(t=>{const c=CAT[t.cat]||CAT.ovrigt,mv=isMv(c),ut=isUt(c);
+   const land=ut?`<select data-f="src" aria-label="Köpt från">${opts(SRC,t.src)}</select>`:c.t==='in'?`<select data-f="dst" aria-label="Såld till">${opts(DST,t.dst)}</select>`:'<span class="small">–</span>';
+   const fx=t.cur&&t.cur!=='SEK'&&num(t.fx)?`<span class="fx">${esc(t.cur)} ${nf2.format(num(t.fx))} × ${nf2.format(num(t.rate))}</span>`:'';
+   const vOn=mv&&(S.momsreg||t._rc)&&!SRC[t._src]?.foreign&&!DST[t._dst]?.nov;
+   return `<tr data-id="${t.id}" class="${t.u&&mv?'unpaid':''}">
+    <td class="num ver">${t._ver}</td>
+    <td><input type="date" data-f="d" value="${esc(t.d)}" aria-label="Datum"></td>
+    <td><input data-f="text" value="${esc(t.text)}" aria-label="Text"></td>
+    <td><select data-f="cat" aria-label="Kategori">${catOpts(t.cat)}</select></td>
+    <td>${land}</td>
+    <td><input class="n" data-f="amt" inputmode="decimal" value="${show(t.amt)}" aria-label="Belopp i kronor">${fx}</td>
+    <td><select data-f="v" aria-label="Moms procent" ${vOn?'':'disabled'}>${vatOpts(t.v)}</select></td>
+    <td>${ut?`<input class="n" data-f="ded" inputmode="decimal" placeholder="${esc(S.ded)}" value="${show(t.ded??'')}" aria-label="Avdrag moms procent" ${S.momsreg&&!SRC[t._src]?.foreign?'':'disabled'}>`:'<span class="small">–</span>'}</td>
+    <td class="r num" data-o="net">${mv||c.t==='lon'||c.t==='skatt'?ab(t._net):'–'}</td>
+    <td class="num">${t._bas}</td><td class="num">${c.r}</td>
+    <td>${ut||c.mem?`<select data-f="by" aria-label="Betald av eller delägare">${byOpts(t.by,c)}</select>`:'<span class="small">–</span>'}</td>
+    <td><span style="display:flex;align-items:center;gap:4px"><input data-f="link" value="${esc(t.link||'')}" placeholder="https://drive.google.com/…" aria-label="Länk till kvitto" style="min-width:150px">${/^https:\/\//.test(t.link||'')?`<a href="${esc(t.link)}" target="_blank" rel="noopener" aria-label="Öppna kvitto">↗</a>`:''}</span></td>
+    <td>${mv?`<label class="chk"><input type="checkbox" data-f="u"${t.u?' checked':''} aria-label="Obetald 31/12"></label>`:''}</td>
+    <td><button class="x" data-del="${t.id}" aria-label="Ta bort">×</button></td></tr>`}).join('');
+}
+
+/* ---------- moms ---------- */
+function renderMoms(C){
+  document.querySelectorAll('#perSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.per===S.per));
+  let warn='';
+  if(C.needReg)warn+='<div class="warn">Bolaget har köpt tjänster från utlandet men är inte markerat som momsregistrerat. Då måste bolaget registrera sig för moms och redovisa momsen på köpen.</div>';
+  if(C.ossSum>OSS)warn+=`<div class="warn">Försäljning till privatpersoner i andra EU-länder: ${kr(C.ossSum)} i år, över gränsen ${kr(OSS)}. Därefter ska köparlandets moms tas ut och redovisas via OSS i stället för i den svenska momsdeklarationen.</div>`;
+  if(!S.momsreg&&!C.needReg){$('momsOut').innerHTML='<div class="empty">Bolaget är inte momsregistrerat (ändra under Inställningar).</div>';return}
+  const pkey=m=>{const mo=+m.slice(5,7);return S.per==='ar'?'Helår '+m.slice(0,4):S.per==='kvartal'?`Kvartal ${Math.ceil(mo/3)} ${m.slice(0,4)}`:m};
+  const Gp={};for(const [m,M] of Object.entries(C.months).sort()){const gg=Gp[pkey(m)]??=blankM();for(const k in gg)gg[k]+=M[k]||0}
+  const keys=Object.keys(Gp);
+  if(!keys.length){$('momsOut').innerHTML=warn+'<div class="empty">Inga verifikationer med moms ännu.</div>';return}
+  const box=(no,nm,v,key)=>`<div class="box${key?' key':''}"><span class="no">Ruta ${no}</span><span class="nm">${nm}</span><span class="v num">${nf.format(Math.round(v)).replace('-','−')}</span></div>`;
+  $('momsOut').innerHTML=warn+keys.map(k=>{const g=Gp[k];
+    const r49=Math.round(g.u25+g.u12+g.u6+g.o30+g.o31+g.o32+g.o60+g.o61+g.o62)-Math.round(g.i48);
+    const shown=BOXES.filter(([no,,f])=>ALWAYS.includes(no)||Math.round(g[f])!==0);
+    const psr=C.ps.filter(x=>pkey(x.mk)===k);
+    const psH=psr.length?`<div class="ps"><h4>Periodisk sammanställning – ${esc(k)}</h4><p class="small">Lämnas i Skatteverkets e-tjänst med köparens VAT-nummer och belopp per köpare.</p><table><thead><tr><th>Köpare (text)</th><th>Typ</th><th class="r">Belopp kr</th></tr></thead><tbody>${psr.map(x=>`<tr><td>${esc(x.text)}</td><td>${x.typ}</td><td class="r num">${ab(x.amt)}</td></tr>`).join('')}</tbody></table></div>`:'';
+    return `<div class="period"><h3>${esc(k)}</h3><div class="boxes">${shown.map(([no,nm,f])=>box(no,nm,g[f])).join('')}${box('49',r49>=0?'Moms att betala':'Moms att få tillbaka',r49,1)}</div>${psH}</div>`}).join('')+
+   `<p class="small">Moms betald till skattekontot under året: ${kr(C.momsPaid)}. Kvar vid årets slut: ${kr(C.moms)} (${C.moms>=0?'skuld i 2.48':'fordran i 2.21'}).</p>`;
+}
+
+/* ---------- delägare ---------- */
+const IBB8=644800;
+const RES={se:{n:'Sverige'},dk:{n:'Danmark (EU)',kup:15,info:'Nordiska skatteavtalet: Sverige får ta ut högst 15 % på utdelning. Danmark beskattar också utdelningen men räknar av den svenska skatten.'},sa:{n:'Saudiarabien',kup:10,info:'Skatteavtalet med Saudiarabien: högst 10 % svensk skatt på utdelning till en fysisk person.'},utl:{n:'Annat land',kup:30,info:'30 % kupongskatt om inget skatteavtal ger lägre sats.'}};
+const resOf=m=>RES[m.res]?m.res:'se';
+const mf=(i,k,label,help,suf)=>`<label class="f"><span class="t">${label}${help?`<small>${help}</small>`:''}</span><span style="display:flex;align-items:center;gap:6px"><input class="n" data-mi="${i}" data-k="${k}" inputmode="decimal" value="${show(S.mem[i][k]??'')}" aria-label="${esc(label)}">${suf||''}</span></label>`;
+function k10(i,C){
+  const m=S.mem[i],tot=S.mem.reduce((a,x)=>a+num(x.p),0)||100,sh=num(m.p)/tot,K=S.k10;
+  const y27=num(S.year)>=2027,gb=y27?333600:GRUND,l8=y27?667200:IBB8;
+  const grund=gb*sh*(m.gs===''||m.gs==null?1:num(m.gs)/100);
+  const lon=Math.max(0,num(K.lon)*sh-l8)*0.5;
+  const ranta=Math.max(0,num(m.omk)-100000)*(num(S.o.slr)+9)/100;
+  const sparat=num(m.sparat),grans=grund+lon+ranta+sparat;
+  const rs=resOf(m),utd=num(K.utd)*sh,utl=rs!=='se';
+  const inom=Math.min(utd,grans),over=Math.max(0,utd-grans);
+  const kupP=m.kup===''||m.kup==null?(RES[rs].kup??30):num(m.kup);const skatt=utl?utd*kupP/100:inom*0.2+over*num(m.mtax??50)/100;
+  return {sh,grund,lon,ranta,sparat,grans,utd,inom,over,skatt,netto:utd-skatt,nySparat:Math.max(0,grans-utd),utl,rs,kupP};
+}
+function renderDel(){
+  const C=calc(),tot=S.mem.reduce((s,m)=>s+num(m.p),0);
+  const sum=k=>C.mm.reduce((s,x)=>s+x[k],0),K=S.k10;
+  const rows=S.mem.map((m,i)=>{const x=C.mm[i];return `<tr><td><input data-mi="${i}" data-k="n" value="${esc(m.n)}" aria-label="Namn medlem ${i+1}" style="min-width:150px"></td><td><span style="display:flex;align-items:center;gap:4px"><input class="n" data-mi="${i}" data-k="p" inputmode="decimal" value="${show(m.p)}" aria-label="Ägarandel ${esc(m.n)}" style="min-width:80px">%</span></td><td class="r num">${ab(x.utl)}</td><td class="r num">${ab(x.lan)}</td><td class="r num">${ab(x.ater)}</td><td class="r num"><b>${ab(x.utl+x.lan-x.ater)}</b></td><td class="r num">${ab(x.lon)}</td><td class="r num">${ab(x.utd)}</td></tr>`}).join('');
+  const cards=S.mem.map((m,i)=>{const r=k10(i,C);return `<div class="card k10"><h3>${esc(m.n)} <span class="small">· ${show(Math.round(r.sh*10000)/100)} %</span></h3>
+    <label class="f"><span class="t">Skatterättsligt bosatt</span><select data-mi="${i}" data-k="res">${Object.entries(RES).map(([k,v])=>`<option value="${k}"${r.rs===k?' selected':''}>${v.n}</option>`).join('')}</select></label>
+    ${r.utl?`<p class="small" style="margin:0">${RES[r.rs].info} Lön från bolaget beskattas med SINK, 22,5 %.</p>`:''}
+    ${mf(i,'omk','Omkostnadsbelopp','Vad du betalat för dina aktier inkl. tillskott',' kr')}
+    ${mf(i,'sparat','Sparat utdelningsutrymme','Från rad "sparat" på förra årets K10',' kr')}
+    ${mf(i,'gs','Andel av grundbeloppet till detta bolag','Lägre än 100 om du äger andelar i andra fåmansföretag','%')}
+    ${r.utl?`<label class="f"><span class="t">Kupongskatt<small>Enligt skatteavtal: ${RES[r.rs].kup} %. Tomt = avtalssatsen</small></span><span style="display:flex;align-items:center;gap:6px"><input class="n" data-mi="${i}" data-k="kup" inputmode="decimal" placeholder="${RES[r.rs].kup}" value="${show(m.kup??'')}" aria-label="Kupongskatt">%</span></label>`:mf(i,'mtax','Marginalskatt på lön','För utdelning över gränsbeloppet. Beror på din övriga inkomst och kommun','%')}
+    <table class="k10t"><tbody>
+      <tr><td>Grundbelopp</td><td class="r num">${ab(r.grund)}</td></tr>
+      <tr><td>Lönebaserat utrymme</td><td class="r num">${ab(r.lon)}</td></tr>
+      <tr><td>Ränta på omkostnadsbelopp över 100 000 kr</td><td class="r num">${ab(r.ranta)}</td></tr>
+      <tr><td>Sparat utdelningsutrymme</td><td class="r num">${ab(r.sparat)}</td></tr>
+      <tr class="sum"><td>Gränsbelopp</td><td class="r num">${ab(r.grans)}</td></tr>
+      <tr><td>Din del av planerad utdelning</td><td class="r num">${ab(r.utd)}</td></tr>
+      ${r.utl?`<tr><td>Kupongskatt ${show(r.kupP)} % (ingen uppdelning i K10)</td><td class="r num">${ab(r.skatt)}</td></tr>`:`<tr><td>Inom gränsbeloppet, 20 % skatt</td><td class="r num">${ab(r.inom)}</td></tr><tr><td>Över gränsbeloppet, beskattas som lön</td><td class="r num">${ab(r.over)}</td></tr><tr><td>Beräknad skatt</td><td class="r num">${ab(r.skatt)}</td></tr>`}
+      <tr class="sum"><td>Kvar efter skatt</td><td class="r num">${ab(r.netto)}</td></tr>
+      <tr><td>Sparat utdelningsutrymme till nästa år</td><td class="r num">${ab(r.nySparat)}</td></tr>
+    </tbody></table></div>`}).join('');
+  $('delOut').innerHTML=`
+   <h3 style="font-size:20px;margin-bottom:8px">Medlemmar</h3>
+   <p class="small" style="margin:0 0 8px">Skriv namn och ägarandel direkt i tabellen. Ändringarna gäller i hela verktyget.</p>
+   <div class="txwrap"><table class="mt"><thead><tr><th>Medlem</th><th>Ägarandel</th><th class="r">Utlägg i år</th><th class="r">Lån till bolaget</th><th class="r">Återbetalt</th><th class="r">Bolaget skyldigt (årets)</th><th class="r">Lön brutto</th><th class="r">Utdelning</th></tr></thead>
+   <tbody>${rows}</tbody><tfoot><tr><td>Summa</td><td class="num">${show(Math.round(tot*100)/100)} %</td><td class="r num">${ab(sum('utl'))}</td><td class="r num">${ab(sum('lan'))}</td><td class="r num">${ab(sum('ater'))}</td><td class="r num">${ab(sum('utl')+sum('lan')-sum('ater'))}</td><td class="r num">${ab(sum('lon'))}</td><td class="r num">${ab(sum('utd'))}</td></tr></tfoot></table></div>
+   ${Math.abs(tot-100)>0.1?`<div class="warn" style="margin-top:10px">Ägarandelarna summerar till ${show(Math.round(tot*100)/100)} %. K10-beräkningen fördelar ändå efter andelarnas inbördes storlek.</div>`:''}
+   <p class="small">Skuld till medlemmarna vid årets slut, inklusive ingående skuld: <b>${kr(C.debt)}</b> (2.48 och INK2S 4.20). Bolaget får inte låna ut pengar till medlemmarna.</p>
+
+   <h3 style="font-size:20px;margin:28px 0 8px">K10 – gränsbelopp och utdelning</h3>
+   <details class="guide" open><summary>Blir K10 samma för alla som äger lika mycket?</summary>
+    <p><b>Delvis.</b> Med lika stora ägarandelar blir de delar som bygger på bolaget lika för alla:</p>
+    <ul>
+     <li><b>Grundbeloppet</b> – fyra inkomstbasbelopp fördelat efter ägarandel: 322 400 kr för 2026 och 333 600 kr för 2027, ungefär 53 700 respektive 55 600 kr var för sex lika ägare. Verktyget väljer belopp efter räkenskapsåret under Inställningar.</li>
+     <li><b>Vem får det:</b> den som äger aktierna vid ingången av kalenderåret, alltså 1 januari. I ett nybildat bolag räcker det att stiftelseurkunden är undertecknad före årsskiftet, om bolaget sedan registreras. Bolagets räkenskapsår spelar ingen roll.</li>
+     <li><b>Lönebaserat utrymme</b> – bygger på kontanta löner som <i>bandets bolag</i> betalade året före: 50 % av (lönesumman × din ägarandel − 8 inkomstbasbelopp, 644 800 kr). Era löner från andra arbetsgivare räknas inte. Med små löner i bandet blir delen oftast 0.</li>
+    </ul>
+    <p><b>Det här kan skilja mellan er:</b></p>
+    <ul>
+     <li><b>Sparat utdelningsutrymme</b> – den del av tidigare års gränsbelopp som var och en inte använt.</li>
+     <li><b>Omkostnadsbelopp</b> – bara den del av vad man betalat för sina aktier som överstiger 100 000 kr ger extra utrymme.</li>
+     <li><b>Andra fåmansföretag</b> – den som äger andelar i andra fåmansföretag har bara ett grundbelopp totalt, som delas mellan bolagen.</li>
+     <li><b>Skatten på utdelning över gränsbeloppet</b> – den beskattas som lön. Då spelar inkomsten från era vanliga jobb och er kommunalskatt roll. Inom gränsbeloppet är skatten 20 % för alla.</li>
+     <li><b>Bostadsland</b> – den som bor utomlands och är begränsat skattskyldig betalar svensk kupongskatt (30 %, ofta lägre enligt skatteavtal) i stället, utan uppdelning i lön och kapital. K10 lämnas ändå. Bostadslandet kan också beskatta utdelningen.</li>
+    </ul>
+    <p><b>Medlemmar som bor i Danmark eller Saudiarabien:</b></p>
+    <ul>
+     <li><b>Utdelning:</b> bolaget ska dra kupongskatt och betala in den till Skatteverket. Enligt skatteavtalen är svensk skatt högst 15 % för den som bor i Danmark och 10 % för den som bor i Saudiarabien. Med intyg om hemvist i bostadslandet kan den lägre satsen användas direkt, annars dras 30 % och medlemmen får söka återbetalning.</li>
+     <li><b>Lön från bolaget:</b> den som inte bor i Sverige betalar särskild inkomstskatt (SINK) på 22,5 % i stället för vanlig skatt. Medlemmen ansöker om SINK hos Skatteverket innan lön betalas ut.</li>
+     <li><b>Socialförsäkring:</b> för den som bor i Danmark och arbetar i flera EU-länder kan dansk socialförsäkring gälla – då behövs ett A1-intyg och bolaget betalar inte svenska arbetsgivaravgifter. Med Saudiarabien finns inget sådant avtal, så svenska regler gäller för arbete i Sverige.</li>
+     <li><b>Gager på turné:</b> skatteavtalen låter landet där konserten hålls beskatta artistens inkomst, oavsett var man bor.</li>
+     <li>Den som nyligen flyttat kan fortfarande räknas som bosatt i Sverige om man har väsentlig anknytning hit. Kontrollera med Skatteverket.</li>
+    </ul>
+    <p class="small">Gränsbeloppet för 2026 gäller utdelning som betalas ut under 2026 och bygger på ägandet vid årets början. Varje medlem lämnar sin egen K10 med sin privata deklaration. Beräkningen är en uppskattning – taket för kapitalbeskattning och specialfall räknas inte.</p>
+   </details>
+   <div class="cols" style="margin-bottom:18px">
+    <div class="card"><h3>Uppgifter för bolaget</h3>
+     <label class="f"><span class="t">Kontanta löner i bolaget året före<small>Till anställda och medlemmar, före skatt</small></span><input class="n" data-k10="lon" inputmode="decimal" value="${show(K.lon)}"></label>
+     <label class="f"><span class="t">Planerad utdelning totalt<small>Fördelas efter ägarandel</small></span><input class="n" data-k10="utd" inputmode="decimal" value="${show(K.utd)}"></label>
+     <p class="small" style="margin:0">Fritt eget kapital vid årets slut enligt bokslutet: ${kr(C.F['2.28'])}. Utdelning får inte vara större än det fria egna kapitalet och beslutas på bolagsstämman.</p>
+     ${num(K.utd)>C.F['2.28']?`<div class="warn" style="margin:0">Planerad utdelning är större än det fria egna kapitalet.</div>`:''}
+    </div></div>
+   <div class="cols">${cards}</div>`;
+}
+
+/* ---------- bokslut ---------- */
+const fld=(k,label,help)=>`<div class="f"><span class="t">${label}${help?`<small>${help}</small>`:''}</span><input class="n" data-o="${k}" inputmode="decimal" value="${show(S.o[k])}" aria-label="${esc(label)}"></div>`;
+const out=(label,v,help)=>`<div class="f"><span class="t">${label}${help?`<small>${help}</small>`:''}</span><span class="calc num">${kr(v)}</span></div>`;
+function renderBokslut(){
+  const C=calc(),F=C.F,diff=F['2.28']-C.frittExp,bdiff=S.o.B26!==''&&S.o.B26!=null?num(S.o.B26)-C.bank:0;
+  $('bokslutOut').innerHTML=`
+  <div class="card"><h3>Ingående balans 1 januari</h3>
+    ${fld('bank','Bankkonto 1/1')}${fld('ak','Aktiekapital','Bundet eget kapital (2.27)')}${fld('fritt','Fritt eget kapital 1/1','Balanserat resultat inkl. förra årets resultat')}
+    ${fld('pfIng','Periodiseringsfonder 1/1')}${fld('invIng','Inventarier, restvärde 1/1')}${fld('lager1','Lager av skivor och merch 1/1')}
+    ${fld('momsIng','Momsskuld 1/1','Negativt om bolaget hade momsfordran')}${fld('skattIng','Skatteskuld 1/1','Bolagsskatt för förra året som inte är betald')}${fld('delIng','Skuld till medlemmar 1/1')}
+  </div>
+  <div class="card"><h3>Bokslutsposter</h3>
+    ${fld('lager2','Lager av skivor och merch 31/12','Räkna och värdera till inköpspris. Minskat lager blir kostnad i 3.6')}
+    ${fld('avskr','Avskrivning inventarier (3.9)',`Högst 30 % av restvärde 1/1 + årets inköp: ${kr(C.avskrF)}`)}
+    <button id="useAvskr" style="justify-self:start">Använd 30 %</button>
+    ${fld('pfAter','Återföring av periodiseringsfond (3.21)','Obligatoriskt senast sjätte året')}
+    ${fld('pf','Avsättning till periodiseringsfond (3.22)',`Högst 25 % – i år ${kr(C.pfMax)}`)}
+    <button id="usePf" style="justify-self:start">Använd maxbeloppet</button>
+    ${out('Beräknad bolagsskatt (20,6 %)',C.bskatt)}${out('Utländsk källskatt',C.ftax)}${out('Årets resultat',C.res)}
+  </div>
+  <div class="card"><h3>Tillgångar 31/12</h3>
+    ${out('2.4 Maskiner och inventarier',F['2.4'])}${out('2.15 Färdiga varor och handelsvaror',F['2.15'])}${out('2.19 Kundfordringar',F['2.19'],'Obetalda kundfakturor')}
+    ${fld('f221','Övriga fordringar (utöver moms och skatt)')}${out('2.21 Övriga kortfristiga fordringar',F['2.21'])}
+    ${fld('f223','2.23 Förutbetalda kostnader')}
+    ${out('2.26 Bank – beräknat',C.bank)}
+    <div class="f"><span class="t">2.26 Faktiskt saldo 31/12<small>Lämna tomt för att använda det beräknade</small></span><input class="n" data-o="B26" inputmode="decimal" value="${show(S.o.B26)}" aria-label="Faktiskt saldo"></div>
+    ${bdiff?`<div class="warn">Bankens saldo skiljer sig ${kr(bdiff)} från det beräknade – någon verifikation saknas eller har fel belopp.</div>`:''}
+  </div>
+  <div class="card"><h3>Eget kapital och skulder 31/12</h3>
+    ${out('2.27 Bundet eget kapital',F['2.27'])}${out('2.28 Fritt eget kapital',F['2.28'])}${out('2.29 Periodiseringsfonder',F['2.29'])}
+    ${fld('s241','2.41 Lån från bank')}${out('2.45 Leverantörsskulder',F['2.45'])}${out('2.48 Övriga skulder',F['2.48'],'Skuld till medlemmar + momsskuld')}${out('2.49 Skatteskulder',F['2.49'],'Bolagsskatt minus betald preliminärskatt')}${fld('s250','2.50 Upplupna kostnader')}
+    ${Math.abs(diff)>1?`<div class="warn">Fritt eget kapital enligt balansen (${kr(F['2.28'])}) stämmer inte med ingående fritt eget kapital + tillskott − utdelning + årets resultat (${kr(C.frittExp)}). Skillnad ${kr(diff)} – kontrollera ingående balanser.</div>`:'<p class="small" style="margin:0">Balansräkningen går ihop.</p>'}
+  </div>`;
+}
+
+/* ---------- deklaration ---------- */
+const N={'2.4':'Maskiner, inventarier och övriga materiella anläggningstillgångar','2.15':'Färdiga varor och handelsvaror','2.19':'Kundfordringar','2.21':'Övriga fordringar','2.23':'Förutbetalda kostnader och upplupna intäkter','2.26':'Kassa, bank och redovisningsmedel','2.27':'Bundet eget kapital','2.28':'Fritt eget kapital','2.29':'Periodiseringsfonder','2.41':'Övriga skulder till kreditinstitut','2.45':'Leverantörsskulder','2.48':'Övriga skulder','2.49':'Skatteskulder','2.50':'Upplupna kostnader och förutbetalda intäkter',
+'3.1':'Nettoomsättning','3.4':'Övriga rörelseintäkter','3.6':'Handelsvaror','3.7':'Övriga externa kostnader','3.8':'Personalkostnader','3.9':'Av- och nedskrivningar av materiella och immateriella anläggningstillgångar','3.16':'Övriga ränteintäkter och liknande resultatposter','3.18':'Räntekostnader och liknande resultatposter','3.21':'Återföring av periodiseringsfond','3.22':'Avsättning till periodiseringsfond','3.25':'Skatt på årets resultat','3.26':'Årets resultat, vinst','3.27':'Årets resultat, förlust',
+'4.1':'Årets resultat, vinst','4.2':'Årets resultat, förlust','4.3a':'Skatt på årets resultat','4.3c':'Andra bokförda kostnader som inte ska dras av','4.5c':'Andra bokförda intäkter som inte ska tas upp','4.6a':'Schablonintäkt på periodiseringsfonder','4.6d':'Uppräknat belopp vid återföring av periodiseringsfond','4.13':'Andra skattemässiga justeringar (netto)','4.14a':'Outnyttjat underskott från föregående år','4.15':'Överskott','4.16':'Underskott','4.20':'Lån från aktieägare (fysisk person) vid årets utgång'};
+const SG={'3.6':'−','3.7':'−','3.8':'−','3.9':'−','3.18':'−','3.22':'−','3.25':'−','3.27':'−','4.2':'−','4.3a':'+','4.3c':'+','4.5c':'−','4.6a':'+','4.6d':'+','4.14a':'−','3.21':'+'};
+const TIP={'3.1':'Försäljning, gager, streaming och royalty exkl. moms.','3.6':'Skivpressning och merch, justerat för lagerförändring.','3.7':'Musiker, studio, resor, lokal, marknadsföring m.m.','3.8':'Löner inklusive arbetsgivaravgifter.','3.25':'Beräknad bolagsskatt plus utländsk källskatt.','2.28':'Balanserat resultat + årets resultat.','2.48':'Skuld till medlemmar och momsskuld.','4.3a':'Skatten läggs tillbaka – den är inte avdragsgill.','4.3c':'Representation, böter och andra ej avdragsgilla kostnader.','4.6a':'Periodiseringsfonder 1/1 × statslåneräntan.','4.15':'Flyttas till 1.1 på första sidan.','4.16':'Flyttas till 1.2. Får dras av nästa år i 4.14a.','4.20':'Frivillig upplysning om lån från fysiska aktieägare.'};
+function line(k,v,key){const sg=SG[k]?`<span class="tag">${SG[k]}</span>`:'';
+  return `<div class="rl${v?'':' zero'}${key&&v?' key':''}"><span class="no">${k}</span><span class="nm">${sg}${esc(N[k])}${TIP[k]?`<small>${TIP[k]}</small>`:''}</span><span class="v num">${ab(v)}</span><button data-copy="${Math.abs(Math.round(v))}">Kopiera</button></div>`}
+function renderDekl(){
+  const C=calc(),{R,F,S2}=C,st=(t,p,ks,src,keys=[])=>`<div class="step"><h3>${t}</h3><p>${p}</p>${ks.map(k=>line(k,src[k]||0,keys.includes(k))).join('')}</div>`;
+  $('deklOut').innerHTML=
+   st('Steg 1 · INK2R resultaträkning','Från verifikationerna och bokslutet.',['3.1','3.4','3.6','3.7','3.8','3.9','3.16','3.18','3.21','3.22','3.25','3.26','3.27'],R,['3.26','3.27'])+
+   st('Steg 2 · INK2R balansräkning','Tillgångar, eget kapital och skulder den 31 december.',['2.4','2.15','2.19','2.21','2.23','2.26','2.27','2.28','2.29','2.41','2.45','2.48','2.49','2.50'],F)+
+   st('Steg 3 · INK2S skattemässiga justeringar','Från bokfört resultat till skattepliktigt resultat. Ändra värden under Inställningar → Justeringar.',['4.1','4.2','4.3a','4.3c','4.5c','4.6a','4.6d','4.13','4.14a','4.15','4.16','4.20'],S2,['4.15','4.16'])+
+   `<div class="step"><h3>Steg 4 · INK2 första sidan</h3><p>Bara en av rutorna får ett belopp.</p>
+    <div class="rl${S2['4.15']?' key':' zero'}"><span class="no">1.1</span><span class="nm">Underlag för inkomstskatt, överskott<small>Från 4.15. Bolagsskatt 20,6 % = ${kr(C.bskatt)}</small></span><span class="v num">${ab(S2['4.15'])}</span><button data-copy="${S2['4.15']}">Kopiera</button></div>
+    <div class="rl${S2['4.16']?' key':' zero'}"><span class="no">1.2</span><span class="nm">Underlag för inkomstskatt, underskott<small>Från 4.16</small></span><span class="v num">${ab(S2['4.16'])}</span><button data-copy="${S2['4.16']}">Kopiera</button></div></div>
+   ${arHtml(C)}
+   ${avrHtml(C)}
+   <div class="step"><h3>Steg 7 · Det här ska också göras</h3><ol class="todo">
+    <li><b>Arbetsgivardeklaration</b> varje månad som lön eller arvode utan F-skatt betalas ut.</li>
+    <li><b>Kupongskatt:</b> om utdelning betalas till medlemmar som bor utomlands ska bolaget dra och betala in kupongskatt (se Delägare).</li>
+    <li><b>Periodisk sammanställning</b> för försäljning till företag i andra EU-länder (se fliken Moms).</li>
+    <li><b>K10</b> för varje medlem – underlag under fliken Delägare.</li>
+    <li>Spara verifikationer, avtal och utbetalningsunderlag från plattformarna i sju år.</li></ol></div>`;
+}
+
+function arHtml(C){const R=C.R,F=C.F,bal=num(S.o.fritt)+C.R0eq,utd=num(S.k10.utd),fri=bal+C.res;
+  const L=(a,v,b)=>`<tr${b?' class="sum"':''}><td>${a}</td><td class="r num">${nf.format(Math.round(v)||0).replace('-','−')}</td></tr>`;
+  const rr=R['3.1']+R['3.4']-R['3.6']-R['3.7']-R['3.8']-R['3.9'],fin=R['3.16']-R['3.18'],disp=R['3.21']-R['3.22'];
+  const txt=`Förslag till resultatdisposition\nTill årsstämmans förfogande står följande medel (kr):\nBalanserat resultat ${nf.format(Math.round(bal))}\nÅrets resultat ${nf.format(Math.round(C.res))}\nSumma ${nf.format(Math.round(fri))}\n\nStyrelsen föreslår att medlen disponeras enligt följande:\nUtdelas till aktieägarna ${nf.format(Math.round(Math.min(utd,Math.max(0,fri))))}\nBalanseras i ny räkning ${nf.format(Math.round(fri-Math.min(utd,Math.max(0,fri))))}`;
+  return `<div class="step" id="arHelp"><h3>Steg 5 · Årsredovisning (K2)</h3>
+   <p>Aktiebolaget ska upprätta en årsredovisning, för små bolag oftast enligt K2. Här är siffrorna i K2-uppställning, hämtade från samma underlag som deklarationen.</p>
+   <ol class="todo">
+    <li><b>Innehåll:</b> förvaltningsberättelse (vad bolaget gör, viktiga händelser under året, förslag till resultatdisposition), resultaträkning, balansräkning och noter (minst redovisningsprinciper och medelantal anställda).</li>
+    <li><b>Underskrift:</b> hela styrelsen skriver under. Har bolaget revisor lämnas även revisionsberättelse.</li>
+    <li><b>Revisor:</b> ett privat aktiebolag behöver revisor först om det två år i rad har uppfyllt minst två av: fler än 3 anställda, balansomslutning över 1,5 miljoner kr, nettoomsättning över 3 miljoner kr.</li>
+    <li><b>Årsstämma</b> inom sex månader efter räkenskapsårets slut. Stämman fastställer resultat- och balansräkning och beslutar om utdelning.</li>
+    <li><b>Skicka in</b> till Bolagsverket – digitalt går snabbast – senast sju månader efter räkenskapsårets slut, med ett fastställelseintyg. För sent inlämnad årsredovisning ger förseningsavgift.</li>
+   </ol>
+   <div class="cols"><div class="card"><h3>Resultaträkning</h3><table class="k10t"><tbody>
+    ${L('Nettoomsättning',R['3.1'])}${L('Övriga rörelseintäkter',R['3.4'])}${L('Handelsvaror',-R['3.6'])}${L('Övriga externa kostnader',-R['3.7'])}${L('Personalkostnader',-R['3.8'])}${L('Av- och nedskrivningar',-R['3.9'])}
+    ${L('Rörelseresultat',rr,1)}${L('Ränteintäkter',R['3.16'])}${L('Räntekostnader',-R['3.18'])}${L('Resultat efter finansiella poster',rr+fin,1)}
+    ${L('Bokslutsdispositioner',disp)}${L('Resultat före skatt',rr+fin+disp,1)}${L('Skatt på årets resultat',-R['3.25'])}${L('Årets resultat',C.res,1)}</tbody></table></div>
+    <div class="card"><h3>Balansräkning</h3><table class="k10t"><tbody>
+    ${L('Inventarier',F['2.4'])}${L('Varulager (skivor och merch)',F['2.15'])}${L('Kundfordringar',F['2.19'])}${L('Övriga fordringar',F['2.21'])}${L('Förutbetalda kostnader',F['2.23'])}${L('Kassa och bank',F['2.26'])}
+    ${L('Summa tillgångar',F['2.4']+F['2.15']+F['2.19']+F['2.21']+F['2.23']+F['2.26'],1)}
+    ${L('Aktiekapital',F['2.27'])}${L('Balanserat resultat',F['2.28']-C.res)}${L('Årets resultat',C.res)}${L('Periodiseringsfonder',F['2.29'])}${L('Skulder till kreditinstitut',F['2.41'])}${L('Leverantörsskulder',F['2.45'])}${L('Skatteskulder',F['2.49'])}${L('Övriga skulder',F['2.48'])}${L('Upplupna kostnader',F['2.50'])}
+    ${L('Summa eget kapital och skulder',F['2.27']+F['2.28']+F['2.29']+F['2.41']+F['2.45']+F['2.48']+F['2.49']+F['2.50'],1)}</tbody></table></div>
+    <div class="card"><h3>Förslag till resultatdisposition</h3><pre class="pre" id="arTxt">${esc(txt)}</pre><button data-copytxt="arTxt">Kopiera text</button>
+     <p class="small" style="margin:0">Utdelning hämtas från planerad utdelning under fliken Delägare.</p></div></div></div>`}
+function avrHtml(C){
+  const rows=C.rows.filter(t=>t.cat==='kallskatt');
+  const fin=C.rows.filter(t=>{const c=CAT[t.cat];return c&&c.t==='in'&&t._dst&&t._dst!=='se'}).reduce((s,t)=>s+t._net,0);
+  const sparr=C.taxable>0?Math.round(C.bskatt*Math.min(1,fin/C.taxable)):0;
+  const txt=`Till Skatteverket\n\nYrkande om avräkning av utländsk skatt\n\nBolag: ${S.name||''}\nOrganisationsnummer: ${S.org||'[fyll i]'}\nBeskattningsår: ${S.year}\n\nBolaget yrkar avräkning av utländsk skatt som dragits på inkomster under beskattningsåret enligt nedan:\n\n${rows.map(t=>`${t.d}  ${t.text}  ${t.cur&&t.cur!=='SEK'&&num(t.fx)?`${t.cur} ${nf2.format(num(t.fx))} = `:''}${nf.format(Math.round(num(t.amt)))} kr`).join('\n')||'[inga rader]'}\n\nSumma utländsk skatt: ${nf.format(Math.round(C.ftax))} kr\nUtländska intäkter under året: ${nf.format(Math.round(fin))} kr\n\nSom underlag bifogas intyg/kvitton från utbetalarna om innehållen skatt.\n\nOrt och datum\n\nUnderskrift (firmatecknare)\nNamnförtydligande`;
+  return `<div class="step" id="avrHelp"><h3>Steg 6 · Avräkning av utländsk skatt</h3>
+   <p>När ett annat land, t.ex. Kina, har dragit skatt på gager eller royalty kan bolaget få den avräknad mot den svenska bolagsskatten, så att inkomsten inte beskattas två gånger.</p>
+   <ol class="todo">
+    <li><b>Bokför</b> hela intäkten före skatt och den dragna skatten som en egen rad med kategorin <i>Utländsk källskatt</i>. Den hamnar i 3.25 och läggs tillbaka i INK2S 4.3a.</li>
+    <li><b>Spara bevis:</b> kvitto eller intyg från arrangören eller plattformen som visar inkomst, dragen skatt, land och datum. Länka det på verifikationen.</li>
+    <li><b>Begär avräkning</b> i en separat skrivelse till Skatteverket och kryssa i rutan <i>Övriga upplysningar</i> på första sidan av Inkomstdeklaration 2. En färdig text finns nedan.</li>
+    <li><b>Tak:</b> avräkningen kan som mest bli den svenska skatt som belöper på de utländska inkomsterna (spärrbelopp). Skatteverket räknar fram det. Har bolaget ingen svensk skatt att betala blir det ingen avräkning det året.</li>
+    <li><b>Fel dragen skatt:</b> har landet dragit mer än skatteavtalet tillåter ska överskottet sökas tillbaka från det landet – det avräknas inte i Sverige.</li>
+   </ol>
+   <div class="cols"><div class="card"><h3>Årets siffror</h3><table class="k10t"><tbody>
+     <tr><td>Utländsk skatt</td><td class="r num">${ab(C.ftax)}</td></tr><tr><td>Utländska intäkter (brutto)</td><td class="r num">${ab(fin)}</td></tr>
+     <tr><td>Bolagsskatt före avräkning</td><td class="r num">${ab(C.bskatt)}</td></tr><tr><td>Ungefärligt tak för avräkning</td><td class="r num">${ab(sparr)}</td></tr>
+     <tr class="sum"><td>Möjlig avräkning (uppskattning)</td><td class="r num">${ab(Math.min(C.ftax,sparr))}</td></tr></tbody></table>
+     <p class="small" style="margin:0">Taket är uppskattat med bruttointäkter. Skatteverket använder intäkter efter kostnader, så det verkliga taket blir ofta lägre.</p></div>
+    <div class="card"><h3>Yrkande att skicka in</h3><pre class="pre" id="avrTxt">${esc(txt)}</pre><button data-copytxt="avrTxt">Kopiera text</button></div></div></div>`}
+
+/* ---------- inställningar ---------- */
+function renderSet(){
+  const C=calc();
+  $('setOut').innerHTML=`
+  <div class="card"><h3>Bolaget</h3>
+    <div class="f" style="grid-template-columns:1fr"><span class="t">Bolagsnamn</span><input data-s="name" value="${esc(S.name)}"></div>
+    <div class="f" style="grid-template-columns:1fr"><span class="t">Organisationsnummer</span><input data-s="org" value="${esc(S.org)}" placeholder="556xxx-xxxx"></div>
+    <div class="f"><span class="t">Räkenskapsår</span><input class="n" data-s="year" inputmode="numeric" value="${esc(S.year)}"></div>
+    <label class="chk"><input type="checkbox" data-s="momsreg"${S.momsreg?' checked':''}> Bolaget är momsregistrerat</label>
+    <div class="f"><span class="t">Avdrag moms %, standard<small>Används när fältet på en rad är tomt</small></span><input class="n" data-s="ded" inputmode="decimal" value="${esc(show(S.ded))}"></div>
+    <div class="f"><span class="t">Momspliktig andel av försäljningen i år<small>Allt utom svenska gager, bidrag och ränta</small></span><span class="calc num">${C.dedShare} %</span></div>
+    <button id="useShare" style="justify-self:start">Använd ${C.dedShare} % som standard</button>
+  </div>
+  <div class="card"><h3>Delägare</h3><p class="small" style="margin:0">Namn och andelar kan också ändras under fliken Delägare, där K10-hjälpen finns.</p>
+    ${S.mem.map((m,i)=>`<div class="f"><input data-m="${i}" data-k="n" value="${esc(m.n)}" aria-label="Namn medlem ${i+1}"><span style="display:flex;align-items:center;gap:6px"><input class="n" data-m="${i}" data-k="p" inputmode="decimal" value="${show(m.p)}" aria-label="Ägarandel medlem ${i+1}">%</span></div>`).join('')}
+  </div>
+  <div class="card"><h3>Justeringar i INK2S</h3>
+    ${fld('s43cx','4.3c Andra ej avdragsgilla kostnader','Utöver kategorierna representation och ej avdragsgill, t.ex. kostnadsränta på skattekontot')}
+    ${fld('s45c','4.5c Ej skattepliktiga intäkter','T.ex. intäktsränta på skattekontot')}
+    ${fld('slr','Statslåneränta för schablonintäkt %','2,55 % för beskattningsåret 2026')}
+    ${out('4.6a Schablonintäkt',C.schab)}
+    ${fld('s46d','4.6d Uppräknat belopp vid återföring')}
+    ${fld('s413','4.13 Andra justeringar (+ eller −)')}
+    ${fld('s414a','4.14a Underskott från förra året')}
+  </div>
+  <div class="card"><h3>Data</h3>
+    <button id="clearAll" style="justify-self:start">Rensa alla verifikationer</button>
+    <button id="loadSample" style="justify-self:start">Ladda exempeldata</button>
+  </div>`;
+}
+
+/* ---------- uppdatering ---------- */
+const current=()=>document.querySelector('nav [aria-selected=true]')?.dataset.tab||'verifikationer';
+function refresh(full){
+  const C=calc();
+  $('sub').textContent=`Bokföring och deklaration för ${S.name||'bolaget'} · ${S.year}`;
+  $('kRbt').textContent=kr(C.rbt);$('kIn').textContent=kr(C.inT);$('kUt').textContent=kr(C.utT);$('kTax').textContent=kr(C.bskatt);$('kDebt').textContent=kr(C.debt);
+  if(full)renderTx();else for(const t of C.rows){const tr=document.querySelector(`#tx tr[data-id="${t.id}"]`);if(!tr)continue;const c=CAT[t.cat]||CAT.ovrigt;
+    tr.querySelector('[data-o=net]').textContent=isMv(c)||c.t==='lon'||c.t==='skatt'?ab(t._net):'–';tr.querySelector('.ver').textContent=t._ver}
+  const p=current();if(p==='moms')renderMoms(C);if(p==='deklaration')renderDekl();if(p==='delagare')renderDel();
+  save();
+}
+function showTab(t){if(!$(t))t='verifikationer';
+  document.querySelectorAll('nav [role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id===t));
+  if(t==='moms')renderMoms(calc());if(t==='bokslut')renderBokslut();if(t==='deklaration')renderDekl();if(t==='installningar')renderSet();if(t==='delagare')renderDel();}
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){try{history.replaceState(null,'','#'+b.dataset.tab)}catch(_){}showTab(b.dataset.tab)}});
+addEventListener('hashchange',()=>showTab(location.hash.slice(1)));
+
+/* lägg till */
+const today=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`};
+$('aD').value=today();$('aC').innerHTML=catOpts('gage_utl');
+let addKind='';
+function addUi(){
+  const c=CAT[$('aC').value],ut=isUt(c),inn=c.t==='in',kind=ut?'ut':inn?'in':'x';
+  if(kind!==addKind){addKind=kind;$('aS').innerHTML=ut?opts(SRC,'se'):opts(DST,'se');$('aSLt').textContent=ut?'Köpt från':'Såld till'}
+  const sd=ut?SRC[$('aS').value]||SRC.se:{},dd2=inn?DST[$('aS').value]||DST.se:{};
+  $('aSL').style.display=ut||inn?'':'none';
+  $('aDedL').style.display=ut?'':'none';$('aDed').disabled=!S.momsreg||!!sd.foreign;$('aDed').placeholder=S.ded;
+  $('aByL').style.display=ut||c.mem?'':'none';$('aByT').textContent=c.mem?'Medlem':'Betald av';
+  const cur=$('aCur').value!=='SEK';$('aFxL').style.display=cur?'':'none';$('aRateL').style.display=cur?'':'none';
+  $('aAL').textContent=(sd.rc||dd2.nov?'Belopp i kr utan moms':ut||inn?'Belopp i kr inkl. moms':'Belopp i kr');
+  $('aV').disabled=!(ut||inn)||!!sd.foreign||!!dd2.nov;
+  $('aH').textContent=`${c.h} Konto ${c.bas}, INK2R ${c.r}.`;
+}
+function setCat(){const c=CAT[$('aC').value];$('aV').value=c.v;addKind='';addUi();if(c.dst)$('aS').value=c.dst;if(c.src)$('aS').value=c.src;$('aBy').innerHTML=byOpts('',c);addUi()}
+$('aC').addEventListener('change',setCat);
+$('aS').addEventListener('change',()=>{const c=CAT[$('aC').value],x=isUt(c)?SRC[$('aS').value]:DST[$('aS').value];if(x.foreign||x.nov)$('aV').value=0;else if($('aV').value==='0'&&c.v)$('aV').value=c.v;addUi()});
+$('aCur').addEventListener('change',addUi);
+const fxCalc=()=>{if($('aCur').value!=='SEK'&&num($('aFx').value)&&num($('aRate').value))$('aA').value=show(Math.round(num($('aFx').value)*num($('aRate').value)*100)/100)};
+$('aFx').addEventListener('input',fxCalc);$('aRate').addEventListener('input',fxCalc);
+$('aDed').addEventListener('focus',()=>{$('aH').textContent='Avdrag moms %: hur stor del av momsen bolaget får tillbaka. 100 = används till försäljning med moms eller utomlands, 0 = bara till svenska gager, en andel om det används till båda. Tomt = standardandelen.'});
+$('aDed').addEventListener('blur',addUi);
+setCat();
+$('addForm').addEventListener('submit',e=>{e.preventDefault();const c=CAT[$('aC').value];
+  if(c.mem&&$('aBy').value===''){msg('Välj vilken medlem det gäller');$('aBy').focus();return}
+  S.tx.push({id:nid++,d:$('aD').value,text:$('aT').value.trim(),cat:c.k,amt:num($('aA').value),v:+$('aV').value,u:$('aU').checked,
+    src:isUt(c)?$('aS').value:'se',dst:c.t==='in'?$('aS').value:'se',ded:isUt(c)?$('aDed').value.trim().replace(',','.'):'',by:$('aBy').value,
+    link:$('aL').value.trim(),cur:$('aCur').value,fx:$('aCur').value!=='SEK'?num($('aFx').value):'',rate:$('aCur').value!=='SEK'?num($('aRate').value):''});
+  $('aT').value='';$('aA').value='';$('aFx').value='';$('aL').value='';$('aDed').value='';$('aU').checked=false;refresh(true);msg('Verifikation tillagd');$('aT').focus()});
+$('q').addEventListener('input',renderTx);
+
+const tb=document.querySelector('#tx tbody');
+tb.addEventListener('input',e=>{const f=e.target.dataset.f,tr=e.target.closest('tr');if(!f||!tr)return;const t=S.tx.find(x=>x.id==tr.dataset.id);if(!t)return;
+  if(f==='u')t.u=e.target.checked;else if(f==='amt'){t.amt=num(e.target.value);t.cur='SEK';t.fx=''}else if(f==='v')t.v=+e.target.value;else if(f==='ded')t.ded=e.target.value.trim()===''?'':e.target.value.replace(',','.');else t[f]=e.target.value;
+  if(f==='cat'){const c=CAT[t.cat];t.v=c.v;t.src=c.src||'se';t.dst=c.dst||'se';t.by='';refresh(true)}
+  else if(f==='src'){if(t.src==='utl')t.v=0;else if(!+t.v)t.v=CAT[t.cat].v||25;refresh(true)}
+  else if(f==='dst'){if(DST[t.dst].nov)t.v=0;else if(!+t.v)t.v=CAT[t.cat].v||25;refresh(true)}
+  else if(f==='u'){tr.classList.toggle('unpaid',t.u);refresh()}else if(f==='by')refresh(true);else if(f==='link')save();else refresh()});
+tb.addEventListener('change',e=>{if(e.target.dataset.f==='d')refresh(true)});
+tb.addEventListener('click',e=>{const id=e.target.dataset.del;if(id){const i=S.tx.findIndex(x=>x.id==id);const [g]=S.tx.splice(i,1);refresh(true);msg('Borttagen: '+g.text)}});
+$('perSeg').addEventListener('click',e=>{const p=e.target.dataset.per;if(p){S.per=p;save();renderMoms(calc())}});
+
+let tmr;
+document.addEventListener('input',e=>{const el=e.target;
+  if(el.dataset.o&&!el.closest('#tx')){const k=el.dataset.o;S.o[k]=k==='B26'&&el.value.trim()===''?'':el.value.replace(',','.');refresh();
+    clearTimeout(tmr);tmr=setTimeout(()=>{const p=current();p==='bokslut'?renderBokslut():p==='installningar'?renderSet():0;const n=document.querySelector(`[data-o="${k}"]`);if(n){n.focus();const L=n.value.length;try{n.setSelectionRange(L,L)}catch(_){}}},600)}
+  if(el.dataset.mi!==undefined||el.dataset.k10!==undefined){
+    if(el.dataset.mi!==undefined){const m=S.mem[+el.dataset.mi],k=el.dataset.k;m[k]=k==='n'||k==='res'?el.value:el.value.replace(',','.')}
+    else S.k10[el.dataset.k10]=el.value.replace(',','.');
+    save();const sel=el.dataset.mi!==undefined?`[data-mi="${el.dataset.mi}"][data-k="${el.dataset.k}"]`:`[data-k10="${el.dataset.k10}"]`;
+    clearTimeout(tmr);tmr=setTimeout(()=>{refresh(true);const n=document.querySelector('#delOut '+sel);if(n&&n.tagName==='INPUT'){n.focus();const L=n.value.length;try{n.setSelectionRange(L,L)}catch(_){}}},el.tagName==='SELECT'?0:700)}
+  if(el.dataset.m!==undefined){const m=S.mem[+el.dataset.m];m[el.dataset.k]=el.dataset.k==='p'?el.value.replace(',','.'):el.value;refresh(true)}
+  if(el.dataset.s==='name'||el.dataset.s==='org'){S[el.dataset.s]=el.value;refresh()}});
+$('setOut').addEventListener('change',e=>{const s=e.target.dataset.s;if(!s||s==='name'||s==='org')return;
+  S[s]=s==='momsreg'?e.target.checked:s==='ded'?Math.min(100,Math.max(0,num(e.target.value))):+e.target.value||S.year;refresh(true);renderSet();addUi()});
+$('setOut').addEventListener('click',e=>{const id=e.target.id;
+  if(id==='useShare'){S.ded=calc().dedShare;refresh(true);renderSet();addUi();msg('Standardandel '+S.ded+' %')}
+  if(id==='clearAll'){if(e.target.dataset.sure){S.tx=[];S.sample=false;refresh(true);renderSet();msg('Alla verifikationer borttagna')}else{e.target.dataset.sure=1;e.target.textContent='Klicka igen för att bekräfta'}}
+  if(id==='loadSample'){S=sample();fix();refresh(true);renderSet();msg('Exempeldata laddade')}});
+$('bokslutOut').addEventListener('click',e=>{if(e.target.id==='useAvskr'){S.o.avskr=calc().avskrF;refresh();renderBokslut()}if(e.target.id==='usePf'){S.o.pf=calc().pfMax;refresh();renderBokslut()}});
+document.addEventListener('click',e=>{const o=e.target.dataset?.open;if(o){e.preventDefault();const d=$(o);if(d){if(current()!=='verifikationer')showTab('verifikationer');d.open=true;d.scrollIntoView({block:'start'})}}});
+document.addEventListener('click',async e=>{const id=e.target.dataset?.copytxt;if(!id)return;try{await navigator.clipboard.writeText($(id).textContent);e.target.textContent='Kopierat';setTimeout(()=>e.target.textContent='Kopiera text',1200)}catch(_){msg('Kunde inte kopiera – markera texten och kopiera')}});
+document.addEventListener('click',async e=>{const c=e.target.dataset?.copy;if(c===undefined)return;
+  try{await navigator.clipboard.writeText(String(c));e.target.textContent='Kopierat';setTimeout(()=>e.target.textContent='Kopiera',1200)}catch(_){msg('Kunde inte kopiera – skriv av beloppet')}});
+
+/* ---------- filer ---------- */
+let dl=null;try{window.claude?.use?.('downloads').then(x=>{dl=x}).catch(()=>{})}catch(e){}
+async function deliver(name,data,mime){
+  if(dl){try{await dl.save({filename:name,data});msg('Sparad som '+name)}catch(e){msg(e&&e.code==='declined'?'Sparandet avbröts.':'Kunde inte spara filen här.')}return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:mime}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);msg('Sparad som '+name)}catch(e){msg('Kunde inte spara filen här.')}}
+const fname=ext=>`our-last-money-${S.year}.${ext}`;
+$('saveJson').addEventListener('click',()=>{S.sample=false;save();deliver(fname('json'),JSON.stringify({typ:'olmlm',version:1,data:S},null,1),'application/json')});
+$('saveCsv').addEventListener('click',()=>{const C=calc(),q=v=>{const x=String(v??'');return /[";\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x},d=v=>String(Math.round(v*100)/100).replace('.',',');
+  const head=['Ver','Datum','Text','Kategori','Land / typ','BAS-konto','INK2R','Valuta','Belopp i valuta','Kurs','Belopp kr','Moms %','Moms kr','Avdragen moms kr','Bokfört belopp','Betald av / medlem','Obetald 31/12','Kvitto (länk)'];
+  const lines=[head.map(q).join(';')].concat(C.rows.map(t=>{const c=CAT[t.cat]||CAT.ovrigt,mv=isMv(c),ut=isUt(c);
+    return [t._ver,t.d,t.text,c.n,ut?SRC[t._src].n:c.t==='in'?DST[t._dst].n:'',t._bas,c.r,t.cur||'SEK',t.cur&&t.cur!=='SEK'?d(num(t.fx)):'',t.cur&&t.cur!=='SEK'?d(num(t.rate)):'',d(num(t.amt)),mv?num(t.v):0,d(t._m),d(t._dd),d(t._net),t.by!==''&&t.by!=null?memName(t.by):'',t.u&&mv?'Ja':'',t.link||''].map(q).join(';')}));
+  deliver(`verifikationer-${S.year}.csv`,'\ufeff'+lines.join('\r\n'),'text/csv');});
+let xl=null;
+const loadXlsx=()=>xl||(xl=new Promise((ok,no)=>{if(window.XLSX)return ok(window.XLSX);const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{xl=null;no()};document.head.appendChild(s)}));
+$('saveXlsx').addEventListener('click',async()=>{
+  msg('Skapar Excelark…');let X;try{X=await loadXlsx()}catch(e){msg('Kunde inte ladda Excel-stödet. Kontrollera internetanslutningen.');return}
+  const C=calc(),wb=X.utils.book_new();
+  const sheet=(rows,w,nc)=>{const ws=X.utils.aoa_to_sheet(rows);ws['!cols']=w.map(x=>({wch:x}));const rg=X.utils.decode_range(ws['!ref']);
+    for(let r=1;r<=rg.e.r;r++)for(const c of nc){const a=X.utils.encode_cell({r,c});if(ws[a]&&ws[a].t==='n')ws[a].z='#,##0'}return ws};
+  const vr=[['Ver','Datum','Text','Kategori','Land / typ','BAS-konto','INK2R','Valuta','Belopp i valuta','Kurs','Belopp kr','Moms %','Moms kr','Avdragen moms kr','Bokfört belopp','Betald av / medlem','Obetald 31/12','Kvitto (länk)']];
+  C.rows.forEach(t=>{const c=CAT[t.cat]||CAT.ovrigt,mv=isMv(c),ut=isUt(c);
+    vr.push([t._ver,t.d,t.text,c.n,ut?SRC[t._src].n:c.t==='in'?DST[t._dst].n:'',t._bas,c.r,t.cur||'SEK',t.cur&&t.cur!=='SEK'?num(t.fx):'',t.cur&&t.cur!=='SEK'?num(t.rate):'',num(t.amt),mv?num(t.v):0,Math.round(t._m*100)/100,Math.round(t._dd*100)/100,Math.round(t._net*100)/100,t.by!==''&&t.by!=null?memName(t.by):'',t.u&&mv?'Ja':'',t.link||''])});
+  X.utils.book_append_sheet(wb,sheet(vr,[6,11,38,40,30,9,7,7,14,9,14,7,12,14,14,16,12,40],[8,10,12,13,14]),'Verifikationer');
+  const mr=[['Månad',...BOXES.map(b=>b[0]+' '+b[1]),'49 Att betala (+) / få tillbaka (−)']];
+  Object.entries(C.months).sort().forEach(([m,M])=>{const r49=Math.round(M.u25+M.u12+M.u6+M.o30+M.o31+M.o32+M.o60+M.o61+M.o62)-Math.round(M.i48);mr.push([m,...BOXES.map(b=>Math.round(M[b[2]])),r49])});
+  X.utils.book_append_sheet(wb,sheet(mr,[10,...BOXES.map(()=>16),22],BOXES.map((_,i)=>i+1).concat([BOXES.length+1])),'Moms');
+  if(C.ps.length){const pr=[['Månad','Köpare (text, med VAT-nummer)','Typ','Momsruta','Belopp kr']];C.ps.forEach(x=>pr.push([x.mk,x.text,x.typ,x.box,Math.round(x.amt)]));X.utils.book_append_sheet(wb,sheet(pr,[10,46,8,10,14],[4]),'Periodisk sammanställning')}
+  const ir=[['Fält','Benämning','+/−','Belopp']];
+  ['3.1','3.4','3.6','3.7','3.8','3.9','3.16','3.18','3.21','3.22','3.25','3.26','3.27'].forEach(k=>ir.push([k,N[k],SG[k]||'',C.R[k]||0]));
+  ir.push([]);['2.4','2.15','2.19','2.21','2.23','2.26','2.27','2.28','2.29','2.41','2.45','2.48','2.49','2.50'].forEach(k=>ir.push([k,N[k],'',C.F[k]||0]));
+  X.utils.book_append_sheet(wb,sheet(ir,[7,64,5,14],[3]),'INK2R');
+  const sr=[['Fält','Benämning','+/−','Belopp']];['4.1','4.2','4.3a','4.3c','4.5c','4.6a','4.6d','4.13','4.14a','4.15','4.16','4.20'].forEach(k=>sr.push([k,N[k],SG[k]||'',C.S2[k]||0]));
+  sr.push([],['1.1','Underlag för inkomstskatt, överskott','',C.S2['4.15']],['1.2','Underlag för inkomstskatt, underskott','',C.S2['4.16']],['','Beräknad bolagsskatt 20,6 %','',C.bskatt],['','Utländsk källskatt att begära avräkning för','',Math.round(C.ftax)]);
+  X.utils.book_append_sheet(wb,sheet(sr,[7,56,5,14],[3]),'INK2S');
+  const dr=[['Medlem','Ägarandel %','Utlägg','Lån till bolaget','Återbetalt','Bolaget skyldigt (årets)','Lön brutto','Utdelning bokförd','Bosatt i','Grundbelopp','Lönebaserat','Ränta omkostnadsbelopp','Sparat','Gränsbelopp','Planerad utdelning','Beräknad skatt','Nytt sparat']];
+  S.mem.forEach((m,i)=>{const x=C.mm[i],r=k10(i,C);dr.push([m.n,num(m.p),Math.round(x.utl),Math.round(x.lan),Math.round(x.ater),Math.round(x.utl+x.lan-x.ater),Math.round(x.lon),Math.round(x.utd),RES[r.rs].n,Math.round(r.grund),Math.round(r.lon),Math.round(r.ranta),Math.round(r.sparat),Math.round(r.grans),Math.round(r.utd),Math.round(r.skatt),Math.round(r.nySparat)])});
+  X.utils.book_append_sheet(wb,sheet(dr,[18,11,12,14,12,20,12,14,11,13,13,18,12,13,16,14,13],[2,3,4,5,6,7,9,10,11,12,13,14,15,16]),'Delägare och K10');
+  {const R=C.R,F=C.F,ar=[['Årsredovisning (K2) – underlag',''],['Nettoomsättning',R['3.1']],['Övriga rörelseintäkter',R['3.4']],['Handelsvaror',-R['3.6']],['Övriga externa kostnader',-R['3.7']],['Personalkostnader',-R['3.8']],['Av- och nedskrivningar',-R['3.9']],['Ränteintäkter',R['3.16']],['Räntekostnader',-R['3.18']],['Bokslutsdispositioner',R['3.21']-R['3.22']],['Skatt på årets resultat',-R['3.25']],['Årets resultat',C.res],[],['Inventarier',F['2.4']],['Varulager',F['2.15']],['Kundfordringar',F['2.19']],['Övriga fordringar',F['2.21']],['Förutbetalda kostnader',F['2.23']],['Kassa och bank',F['2.26']],['Aktiekapital',F['2.27']],['Balanserat resultat',F['2.28']-C.res],['Årets resultat',C.res],['Periodiseringsfonder',F['2.29']],['Skulder till kreditinstitut',F['2.41']],['Leverantörsskulder',F['2.45']],['Skatteskulder',F['2.49']],['Övriga skulder',F['2.48']],['Upplupna kostnader',F['2.50']]];
+   X.utils.book_append_sheet(wb,sheet(ar,[40,16],[1]),'Årsredovisning');
+   const av=[['Datum','Text','Valuta','Belopp i valuta','Utländsk skatt kr']];C.rows.filter(t=>t.cat==='kallskatt').forEach(t=>av.push([t.d,t.text,t.cur||'SEK',t.cur&&t.cur!=='SEK'?num(t.fx):'',Math.round(num(t.amt))]));
+   if(av.length>1)X.utils.book_append_sheet(wb,sheet(av,[11,44,7,14,16],[3,4]),'Avräkning utländsk skatt');}
+  const js=JSON.stringify(S),ch=[];for(let i=0;i<js.length;i+=30000)ch.push([js.slice(i,i+30000)]);
+  X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([['Använd Öppna fil i Our Last Money Lost Money för att läsa in filen igen. Ändra inte detta blad.'],...ch]),'Data');
+  wb.Workbook={Sheets:wb.SheetNames.map(n=>n==='Data'?{Hidden:1}:{})};
+  S.sample=false;save();deliver(fname('xlsx'),X.write(wb,{bookType:'xlsx',type:'array'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+});
+$('openFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{let d;if(/\.xlsx$/i.test(f.name)){const X=await loadXlsx();const wb=X.read(await f.arrayBuffer(),{type:'array'});const ws=wb.Sheets.Data;if(!ws)throw 0;
+      d=JSON.parse(X.utils.sheet_to_json(ws,{header:1}).slice(1).map(r=>r[0]||'').join(''))}else{const o=JSON.parse(await f.text());d=o&&o.data?o.data:o}
+    if(!d||!Array.isArray(d.tx))throw 0;S=d;S.sample=false;fix();refresh(true);showTab(current());msg('Öppnade '+f.name)}catch(err){msg('Filen kunde inte läsas. Använd en fil som sparats från verktyget.')}});
+
+/* kategoriguide */
+$('catGuide').innerHTML=Object.entries(G).map(([g,gn])=>`<h4 style="margin:14px 0 4px">${esc(gn)}</h4><table class="gt"><thead><tr><th>Kategori</th><th>Används för</th><th>Konto</th><th>INK2R</th><th>Moms</th></tr></thead><tbody>${CATS.filter(c=>c.g===g).map(c=>`<tr><td><b>${esc(c.n)}</b></td><td>${esc(c.h)}</td><td>${c.bas}</td><td>${c.r}</td><td>${['lanin','lanut','eqin','utd','mut','min','prel','lon','skatt'].includes(c.t)?'–':c.v+' %'}</td></tr>`).join('')}</tbody></table>`).join('');
+for(const tbl of document.querySelectorAll('table.gt')){const h=[...tbl.rows[0].cells].map(c=>c.textContent);for(const r of [...tbl.tBodies[0].rows])[...r.cells].forEach((c,i)=>c.dataset.l=h[i])}
+renderTx();refresh();showTab(location.hash.slice(1)||'verifikationer');
+}
+</script>
+</body>
+</html>
